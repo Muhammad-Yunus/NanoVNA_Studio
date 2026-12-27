@@ -1,4 +1,4 @@
-import type { SweepPointRaw } from '../../shared/types.ts';
+import type { DeviceCalStatus, SweepPointRaw } from '../../shared/types.ts';
 
 interface WebSerialPort {
   open(options: { baudRate: number; dataBits?: number; stopBits?: number; parity?: 'none' | 'even' | 'odd'; bufferSize?: number }): Promise<void>;
@@ -128,6 +128,51 @@ export function parseScanAsciiResponse(raw: string): SweepPointRaw[] {
     out.push({ freq, s11_re: s11Re, s11_im: s11Im, s21_re: s21Re, s21_im: s21Im });
   }
   return out;
+}
+
+export function parseSweepQueryResponse(raw: string): { startFreq: number; stopFreq: number; points: number } | null {
+  // DiSlord `sweep` (no args) outputs: "<start_hz> <stop_hz> <points>"
+  const match = raw.match(/(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+)/);
+  if (!match) return null;
+  const startFreq = Number(match[1]);
+  const stopFreq = Number(match[2]);
+  const points = Number(match[3]);
+  if (!Number.isFinite(startFreq) || !Number.isFinite(stopFreq) || !Number.isFinite(points)) return null;
+  if (startFreq <= 0 || stopFreq <= startFreq || points < 2) return null;
+  return { startFreq, stopFreq, points: Math.round(points) };
+}
+
+export function parseCalStatusResponse(
+  raw: string,
+  slot: number,
+  sweep?: { startFreq: number; stopFreq: number; points: number } | null,
+): DeviceCalStatus {
+  // DiSlord `cal` (no args) prints active flag tokens:
+  // "load open short thru isoln Es Er Et cal'ed"
+  const tokens = raw
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const has = (t: string) => tokens.includes(t);
+  return {
+    slot,
+    startFreq: sweep?.startFreq ?? null,
+    stopFreq: sweep?.stopFreq ?? null,
+    points: sweep?.points ?? null,
+    flags: {
+      load: has('load'),
+      open: has('open'),
+      short: has('short'),
+      thru: has('thru'),
+      isoln: has('isoln'),
+      es: has('es'),
+      er: has('er'),
+      et: has('et'),
+      caled: has("cal'ed") || has('caled'),
+    },
+    raw: raw.trim(),
+  };
 }
 
 export function parseVbatResponse(raw: string): number | null {
@@ -484,6 +529,29 @@ export class NanoVnaSerialClient {
   async readBatteryMv(): Promise<number | null> {
     const resp = await this.sendCommand('vbat', 1500);
     return parseVbatResponse(resp);
+  }
+
+  async readDeviceSweep(): Promise<{ startFreq: number; stopFreq: number; points: number } | null> {
+    const resp = await this.sendCommand('sweep', 2000);
+    return parseSweepQueryResponse(resp);
+  }
+
+  async readDeviceCalStatus(slot: number): Promise<DeviceCalStatus> {
+    const sweepInfo = await this.readDeviceSweep().catch(() => null);
+    const calResp = await this.sendCommand('cal', 2000);
+    return parseCalStatusResponse(calResp, slot, sweepInfo);
+  }
+
+  async recallSlotAndRead(slot: number): Promise<DeviceCalStatus> {
+    const safeSlot = Math.max(0, Math.min(4, Math.round(slot)));
+    await this.sendCommand(`recall ${safeSlot}`, 2500);
+    // Allow STM32F072 flash recall + frequency update to settle before querying sweep & cal flags
+    await new Promise((r) => setTimeout(r, 120));
+    return this.readDeviceCalStatus(safeSlot);
+  }
+
+  async resetDeviceCalibration(): Promise<void> {
+    await this.sendCommand('cal reset', 2000);
   }
 
   async configureSweep(startFreq: number, stopFreq: number, points: number): Promise<void> {

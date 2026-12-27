@@ -3,6 +3,7 @@ import type {
   AppPage,
   AppSettings,
   CalibrationProfile,
+  DeviceCalStatus,
   DeviceInfo,
   DeviceLogEntry,
   FrequencyPreset,
@@ -77,6 +78,8 @@ export default function App() {
   const [presets, setPresets] = useState<FrequencyPreset[]>([]);
   const [logs, setLogs] = useState<DeviceLogEntry[]>([]);
   const [device, setDevice] = useState<DeviceInfo>(DISCONNECTED_DEVICE);
+  const [deviceCalStatus, setDeviceCalStatus] = useState<DeviceCalStatus | null>(null);
+  const [recallingSlot, setRecallingSlot] = useState(false);
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -121,6 +124,7 @@ export default function App() {
       },
       (reason) => {
         setIsRunning(false);
+        setDeviceCalStatus(null);
         setDevice({ ...DISCONNECTED_DEVICE, lastError: reason });
         notify(reason, 'pink');
       },
@@ -312,6 +316,7 @@ export default function App() {
       setIsRunning(false);
       await sharedSerialClient.disconnect();
       setDevice(DISCONNECTED_DEVICE);
+      setDeviceCalStatus(null);
       notify('Disconnected from NanoVNA-H.', 'yellow');
       return;
     }
@@ -341,7 +346,23 @@ export default function App() {
     notify(`Connected to ${result.info?.model ?? 'NanoVNA-H'}`, 'lime');
     setIsRunning(true);
     try {
-      await sharedSerialClient.configureSweep(startFreq, stopFreq, numPoints);
+      // Read real active slot state & range stored on NanoVNA-H first
+      const calStatus = await sharedSerialClient.readDeviceCalStatus(activeSlot).catch(() => null);
+      if (calStatus) {
+        setDeviceCalStatus(calStatus);
+        if (calStatus.startFreq && calStatus.stopFreq) {
+          setStartFreq(calStatus.startFreq);
+          setStopFreq(calStatus.stopFreq);
+          if (calStatus.points) setNumPoints(calStatus.points);
+          persistSettings({
+            startFreq: calStatus.startFreq,
+            stopFreq: calStatus.stopFreq,
+            ...(calStatus.points ? { numPoints: calStatus.points } : {}),
+          });
+        }
+      } else {
+        await sharedSerialClient.configureSweep(startFreq, stopFreq, numPoints);
+      }
       await performSweep();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Initial sweep read failed';
@@ -424,10 +445,47 @@ export default function App() {
       setCalibrations((prev) => prev.map((c) => (c.slot === slot ? updated : { ...c, isActive: false })));
       setZ0(updated.z0);
       persistSettings({ z0: updated.z0 });
+
       if (sharedSerialClient.isConnected) {
-        await sharedSerialClient.sendCommand(`recall ${slot}`, 2000).catch(() => undefined);
+        const wasRunning = isRunning;
+        setIsRunning(false);
+        setRecallingSlot(true);
+        try {
+          const calStatus = await sharedSerialClient.recallSlotAndRead(slot);
+          setDeviceCalStatus(calStatus);
+          if (calStatus.startFreq && calStatus.stopFreq) {
+            setStartFreq(calStatus.startFreq);
+            setStopFreq(calStatus.stopFreq);
+            if (calStatus.points) setNumPoints(calStatus.points);
+            avgBufferRef.current = null;
+            persistSettings({
+              startFreq: calStatus.startFreq,
+              stopFreq: calStatus.stopFreq,
+              ...(calStatus.points ? { numPoints: calStatus.points } : {}),
+            });
+          }
+          await appendLog(
+            'SYS',
+            `Recalled SLOT ${slot}: ${calStatus.flags.caled ? "CAL'ED" : "NOT CAL'ED"}${
+              calStatus.raw ? ` [${calStatus.raw}]` : ''
+            }`,
+          );
+          notify(
+            calStatus.flags.caled
+              ? `SLOT ${slot} loaded (${calStatus.points ?? numPoints} pts, CAL'ED).`
+              : `SLOT ${slot} loaded (not calibrated on device).`,
+            calStatus.flags.caled ? 'lime' : 'yellow',
+          );
+          // Immediately refresh plot with recalled slot's real sweep
+          void performSweep();
+        } finally {
+          setRecallingSlot(false);
+          if (wasRunning && sharedSerialClient.isConnected) setIsRunning(true);
+        }
+      } else {
+        setDeviceCalStatus(null);
+        notify(`Active calibration: SLOT ${slot}`, 'cyan');
       }
-      notify(`Active calibration: SLOT ${slot}`, 'lime');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to switch slot', 'pink');
     }
@@ -452,6 +510,8 @@ export default function App() {
       const pts = await sharedSerialClient.fetchSweepData(startFreq, stopFreq, numPoints, {
         rawUncalibrated: true,
       });
+      const calStatus = await sharedSerialClient.readDeviceCalStatus(activeSlot).catch(() => null);
+      if (calStatus) setDeviceCalStatus(calStatus);
 
       const stdData = pts.map((p) => ({
         freq: p.freq,
@@ -483,7 +543,15 @@ export default function App() {
       notify('Connect NanoVNA-H over USB first.', 'yellow');
       return;
     }
-    if (!activeCal?.openData?.length || !activeCal?.shortData?.length || !activeCal?.loadData?.length) {
+    const hasLocal = Boolean(activeCal?.openData?.length && activeCal?.shortData?.length && activeCal?.loadData?.length);
+    const hasDevice = Boolean(
+      deviceCalStatus &&
+        deviceCalStatus.slot === activeSlot &&
+        deviceCalStatus.flags.open &&
+        deviceCalStatus.flags.short &&
+        deviceCalStatus.flags.load,
+    );
+    if (!hasLocal && !hasDevice) {
       notify('Capture OPEN, SHORT, and LOAD before applying.', 'yellow');
       return;
     }
@@ -491,6 +559,8 @@ export default function App() {
       await sharedSerialClient.sendCommand('cal done', 3000);
       await sharedSerialClient.sendCommand(`save ${activeSlot}`, 3000);
       await sharedSerialClient.setDevicePaused(false).catch(() => undefined);
+      const calStatus = await sharedSerialClient.readDeviceCalStatus(activeSlot).catch(() => null);
+      if (calStatus) setDeviceCalStatus(calStatus);
       const updated = await api.saveCalibration(activeSlot, { isActive: true });
       setCalibrations((prev) => prev.map((c) => (c.slot === activeSlot ? updated : { ...c, isActive: false })));
       // Use the hardware's newly computed & saved onboard calibration directly (no double-cal)
@@ -499,6 +569,54 @@ export default function App() {
       notify(`Calibration applied & saved to SLOT ${activeSlot}.`, 'lime');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed applying calibration', 'pink');
+    }
+  };
+
+  const handleClearLocalSlot = async () => {
+    try {
+      const updated = await api.saveCalibration(activeSlot, {
+        openData: null,
+        shortData: null,
+        loadData: null,
+        thruData: null,
+        isolationData: null,
+      });
+      setCalibrations((prev) => prev.map((c) => (c.slot === activeSlot ? updated : c)));
+      setDeviceCalStatus((prev) => (prev && prev.slot === activeSlot ? null : prev));
+      await appendLog('SYS', `Cleared local calibration view for SLOT ${activeSlot} in SQLite`);
+      notify(`Cleared local view for SLOT ${activeSlot}.`, 'yellow');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed clearing slot view', 'pink');
+    }
+  };
+
+  const handleResetDeviceCalibration = async () => {
+    if (!sharedSerialClient.isConnected) {
+      notify('Connect NanoVNA-H over USB first.', 'yellow');
+      return;
+    }
+    const wasRunning = isRunning;
+    setIsRunning(false);
+    try {
+      await sharedSerialClient.resetDeviceCalibration();
+      const updated = await api.saveCalibration(activeSlot, {
+        openData: null,
+        shortData: null,
+        loadData: null,
+        thruData: null,
+        isolationData: null,
+      });
+      setCalibrations((prev) => prev.map((c) => (c.slot === activeSlot ? updated : c)));
+      const calStatus = await sharedSerialClient.readDeviceCalStatus(activeSlot).catch(() => null);
+      setDeviceCalStatus(calStatus);
+      setSoltEnabled(false);
+      persistSettings({ soltEnabled: false });
+      await appendLog('SYS', `Reset calibration on NanoVNA-H (cal reset) and cleared SLOT ${activeSlot}`);
+      notify('Device calibration reset (cal reset).', 'yellow');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed resetting device calibration', 'pink');
+    } finally {
+      if (wasRunning && sharedSerialClient.isConnected) setIsRunning(true);
     }
   };
 
@@ -586,6 +704,7 @@ export default function App() {
     }
     await sharedSerialClient.disconnect().catch(() => undefined);
     setDevice(DISCONNECTED_DEVICE);
+    setDeviceCalStatus(null);
     notify('Reboot sent — reconnect USB after device restarts.', 'yellow');
   };
 
@@ -674,11 +793,19 @@ export default function App() {
         {activePage === 'calibration' && (
           <CalibrationView
             connected={device.connected}
+            startFreq={startFreq}
+            stopFreq={stopFreq}
+            numPoints={numPoints}
             calibrations={calibrations}
             activeSlot={activeSlot}
+            deviceCalStatus={deviceCalStatus}
+            recallingSlot={recallingSlot}
+            onChangeSweepConfig={handleChangeSweepConfig}
             onSelectSlot={(s) => void handleSelectSlot(s)}
             onMeasureStandard={handleMeasureStandard}
             onApplyCalibration={handleApplyCalibration}
+            onClearLocalSlot={handleClearLocalSlot}
+            onResetDeviceCalibration={handleResetDeviceCalibration}
             onUpdateSlotMeta={handleUpdateSlotMeta}
             onImportCalFile={handleImportCalFile}
           />

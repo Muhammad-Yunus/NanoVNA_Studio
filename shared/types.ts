@@ -64,6 +64,25 @@ export interface CalibrationProfile {
   updatedAt: string;
 }
 
+export interface DeviceCalStatus {
+  slot: number;
+  startFreq: number | null;
+  stopFreq: number | null;
+  points: number | null;
+  flags: {
+    load: boolean;
+    open: boolean;
+    short: boolean;
+    thru: boolean;
+    isoln: boolean;
+    es: boolean;
+    er: boolean;
+    et: boolean;
+    caled: boolean;
+  };
+  raw: string;
+}
+
 export interface FrequencyPreset {
   id: number;
   label: string;
