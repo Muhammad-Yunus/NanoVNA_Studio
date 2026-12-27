@@ -21,17 +21,6 @@ Connect directly over USB via the browser-native Web Serial API, visualize compl
 
 ---
 
-## Key Features
-
-- **Zero Fake Data — Direct Hardware USB Communication**: Connects straight to a physical **NanoVNA-H (2.8" TFT, VID `0x0483` / PID `0x5740`)** at `115200 bps, 8N1` using a mutex-serialized Web Serial command queue with retries, timeout guards, physical disconnect handling, and real-time `info`, `vbat`, `sweep`, `frequencies`, `data 0`, `data 1`, `cal`, `recall`, `save`, and `reset` shell commands.
-- **Mathematically Verified RF Engine**: Exact complex math from raw $(Re, Im)$ reflection data — **Return Loss (LogMag dB)**, **VSWR**, **Complex Impedance ($Z = R \pm jX\,\Omega$)** with proper infinite-impedance handling, **equivalent series L/C**, **Phase (deg)** with wrap-safe plotting, **Group Delay (ns)** via unwrapped finite differences, **3 dB Bandwidth / Q-factor**, and **1-Port + 2-Port SOLT error correction** with electrical delay compensation.
-- **Interactive High-DPI Canvas Charts**: Smith Chart, dual-axis LogMag/VSWR, standalone LogMag, VSWR (with `1.5` target line), and Phase & Group Delay with mouse-following tooltips, click/drag marker snapping, and `MEM_0` overlay comparison.
-- **Visual SOLT Calibration Wizard**: Neo-Brutalist circuit symbol icons and an interactive `CH0`/`CH1` physical wiring diagram for `OPEN`, `SHORT`, `LOAD`, `THRU`, and `ISOLATION`, plus 5 persistent calibration slots (`SLOT 0` – `SLOT 4`) and `.cal` import/export.
-- **SQLite Persistence & Exports**: All sweeps, calibration profiles, custom presets, and timestamped serial logs (`TX` / `RX` / `SYS` / `ERR`) persist in SQLite via Drizzle ORM (no `localStorage` or `IndexedDB`). Export captures as **Touchstone `.s1p` / `.s2p`**, **`.csv`**, and composite **PNG screenshots**.
-- **Desktop Fit-to-Viewport Layout**: Every view fits cleanly inside desktop screens without page scrolling, with independent scrolling reserved strictly for the serial console and history modal.
-
----
-
 ## Screenshots
 
 ### Dashboard — Live Sweep & Active Markers
@@ -45,6 +34,17 @@ Connect directly over USB via the browser-native Web Serial API, visualize compl
 
 ### Device Manager — Hardware Connection, Presets & Serial Console
 ![NanoVNA Studio Device Manager](docs/device-manager.png)
+
+---
+
+## Key Features
+
+- **Zero Fake Data — Direct Hardware USB Communication**: Connects straight to a physical **NanoVNA-H (2.8" TFT, VID `0x0483` / PID `0x5740`)** at `115200 bps, 8N1` using a mutex-serialized Web Serial command queue with retries, timeout guards, physical disconnect handling, and real-time `info`, `vbat`, `sweep`, `frequencies`, `data 0`, `data 1`, `cal`, `recall`, `save`, and `reset` shell commands.
+- **Mathematically Verified RF Engine**: Exact complex math from raw $(Re, Im)$ reflection data — **Return Loss (LogMag dB)**, **VSWR**, **Complex Impedance ($Z = R \pm jX\,\Omega$)** with proper infinite-impedance handling, **equivalent series L/C**, **Phase (deg)** with wrap-safe plotting, **Group Delay (ns)** via unwrapped finite differences, **3 dB Bandwidth / Q-factor**, and **1-Port + 2-Port SOLT error correction** with electrical delay compensation.
+- **Interactive High-DPI Canvas Charts**: Smith Chart, dual-axis LogMag/VSWR, standalone LogMag, VSWR (with `1.5` target line), and Phase & Group Delay with mouse-following tooltips, click/drag marker snapping, and `MEM_0` overlay comparison.
+- **Visual SOLT Calibration Wizard**: Neo-Brutalist circuit symbol icons and an interactive `CH0`/`CH1` physical wiring diagram for `OPEN`, `SHORT`, `LOAD`, `THRU`, and `ISOLATION`, plus 5 persistent calibration slots (`SLOT 0` – `SLOT 4`) and `.cal` import/export.
+- **SQLite Persistence & Exports**: All sweeps, calibration profiles, custom presets, and timestamped serial logs (`TX` / `RX` / `SYS` / `ERR`) persist in SQLite via Drizzle ORM (no `localStorage` or `IndexedDB`). Export captures as **Touchstone `.s1p` / `.s2p`**, **`.csv`**, and composite **PNG screenshots**.
+- **Desktop Fit-to-Viewport Layout**: Every view fits cleanly inside desktop screens without page scrolling, with independent scrolling reserved strictly for the serial console and history modal.
 
 ---
 
@@ -104,7 +104,7 @@ nanovna-studio/
 ```mermaid
 flowchart LR
     subgraph Hardware["Physical Hardware"]
-        VNA["NanoVNA-H 2.8&quot;<br/>USB CDC-ACM · 115200 8N1<br/>VID 0x0483 / PID 0x5740"]
+        VNA["NanoVNA-H 2.8 in<br/>USB CDC-ACM · 115200 8N1<br/>VID 0x0483 / PID 0x5740"]
     end
 
     subgraph Browser["Browser Client (React 19 + TypeScript)"]
