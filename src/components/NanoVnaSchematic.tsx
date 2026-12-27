@@ -16,7 +16,7 @@ export const NanoVnaSchematic: React.FC<NanoVnaSchematicProps> = ({ connected })
     <div className="flex h-full w-full items-center justify-center px-2 py-1">
       {!imgFailed ? (
         <img
-          src="/assets/aistudio/nanovna_usb_transparent.png"
+          src="/images/nanovna_usb_transparent.png"
           alt="NanoVNA-H connected to laptop via USB"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}

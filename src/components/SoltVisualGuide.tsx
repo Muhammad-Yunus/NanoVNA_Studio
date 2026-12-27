@@ -124,7 +124,7 @@ export const SoltMiniIcon: React.FC<{ step: SoltStepKey }> = ({ step }) => {
 };
 
 /**
- * Pixel-calibrated geometry matching `/assets/aistudio/nanovna_cal_transparent.png` (1000 x 475):
+ * Pixel-calibrated geometry matching `/images/nanovna_cal_transparent.png` (1000 x 475):
  *   Placed at x=224, y=15, width=396, height=188.1 (scale = 0.396)
  *   CH0 (top SMA) center tip:    (224, 68.1)  [y spans 56.2 .. 79.9]
  *   CH1 (bottom SMA) center tip: (224, 157.6) [y spans 145.7 .. 169.4]
@@ -246,7 +246,7 @@ export const SoltWiringDiagram: React.FC<{
 
           {/* User's accurate 2D NanoVNA-H illustration (transparent PNG cutout) */}
           <image
-            href="/assets/aistudio/nanovna_cal_transparent.png"
+            href="/images/nanovna_cal_transparent.png"
             x={IMG_X}
             y={IMG_Y}
             width={IMG_W}

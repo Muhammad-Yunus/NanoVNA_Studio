@@ -57,6 +57,11 @@ nanovna-studio/
 │   ├── analysis.png
 │   ├── calibration.png
 │   └── device-manager.png
+├── public/                              # Public static assets committed to Git
+│   ├── favicon.svg                      # Neo-Brutalist app favicon
+│   └── images/
+│       ├── nanovna_cal_transparent.png  # Calibration CH0/CH1 wiring diagram base asset
+│       └── nanovna_usb_transparent.png  # Device Manager USB connection illustration
 ├── server/
 │   └── db/
 │       ├── index.ts                     # SQLite WAL setup, migrations, presets & empty cal slots
