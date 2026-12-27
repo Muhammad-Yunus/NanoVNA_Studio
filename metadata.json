@@ -1,0 +1,6 @@
+{
+  "name": "NanoVNA Studio",
+  "description": "Full-stack web VNA client and RF analyzer for NanoVNA-H 2.8 inch (50 kHz - 900 MHz) over USB Web Serial with SOLT calibration, Smith chart, and SQLite sweep history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
