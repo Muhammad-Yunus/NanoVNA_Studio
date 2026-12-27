@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ComputedRfPoint, MarkerState, TraceVisibility } from '../../../shared/types.ts';
+import type { ComputedRfPoint, MarkerId, MarkerState, TraceVisibility } from '../../../shared/types.ts';
 import { formatFreq } from '../../lib/rfMath.ts';
 
 interface DualAxisLogMagSwrCanvasProps {
@@ -8,10 +8,39 @@ interface DualAxisLogMagSwrCanvasProps {
   showMemory?: boolean;
   traces: TraceVisibility;
   markers: MarkerState[];
-  activeMarkerId: MarkerState['id'];
-  onSelectMarkerIndex: (markerId: MarkerState['id'], index: number) => void;
+  activeMarkerId: MarkerId;
+  dbMin?: number;
+  dbMax?: number;
+  dbAutoScale?: boolean;
+  onSelectMarkerIndex: (markerId: MarkerId, index: number) => void;
   onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
   emptyState?: React.ReactNode;
+}
+
+function computeDbBounds(
+  points: ComputedRfPoint[],
+  traces: TraceVisibility,
+  dbMin: number,
+  dbMax: number,
+  dbAutoScale: boolean,
+): { minDb: number; maxDb: number } {
+  if (!dbAutoScale) {
+    return {
+      minDb: Math.min(dbMin, dbMax - 5),
+      maxDb: dbMax,
+    };
+  }
+  const vals: number[] = [];
+  for (const p of points) {
+    if (traces.logMag) vals.push(p.logMagDb);
+    if (traces.s21Gain) vals.push(p.s21LogMagDb);
+  }
+  if (vals.length === 0) return { minDb: dbMin, maxDb: dbMax };
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const minDb = Math.max(-120, Math.floor(rawMin / 10) * 10 - 5);
+  const maxDb = Math.min(60, Math.ceil(rawMax / 10) * 10 + 5);
+  return { minDb: Math.min(minDb, maxDb - 10), maxDb };
 }
 
 export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = ({
@@ -21,6 +50,9 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
   traces,
   markers,
   activeMarkerId,
+  dbMin = -40,
+  dbMax = 5,
+  dbAutoScale = false,
   onSelectMarkerIndex,
   onCanvasReady,
   emptyState,
@@ -30,6 +62,9 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
   const [size, setSize] = useState({ width: 520, height: 320 });
   const [hover, setHover] = useState<{ idx: number; x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  const hasAnyDb = traces.logMag || traces.s21Gain;
+  const showRightSwr = traces.vswr;
 
   useEffect(() => {
     onCanvasReady?.(canvasRef.current);
@@ -48,7 +83,7 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
     return () => ro.disconnect();
   }, []);
 
-  const pad = { top: 18, right: 48, bottom: 40, left: 48 };
+  const pad = { top: 18, right: showRightSwr ? 48 : 20, bottom: 40, left: hasAnyDb ? 48 : 24 };
 
   const clientToPoint = (clientX: number, clientY: number): { idx: number; x: number; y: number } | null => {
     const canvas = canvasRef.current;
@@ -79,8 +114,7 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
     const plotW = Math.max(40, size.width - pad.left - pad.right);
     const plotH = Math.max(40, size.height - pad.top - pad.bottom);
 
-    const minDb = -35;
-    const maxDb = 5;
+    const { minDb, maxDb } = computeDbBounds(points, traces, dbMin, dbMax, dbAutoScale);
     const minSwr = 1.0;
     const maxSwr = 5.0;
 
@@ -99,16 +133,35 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
       ctx.lineTo(pad.left + plotW, y);
       ctx.stroke();
 
-      const dbVal = maxDb - ((maxDb - minDb) * i) / ySteps;
-      ctx.fillStyle = '#475569';
-      ctx.font = '500 10px "JetBrains Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(dbVal.toFixed(0), pad.left - 7, y + 3.5);
+      if (hasAnyDb) {
+        const dbVal = maxDb - ((maxDb - minDb) * i) / ySteps;
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(dbVal.toFixed(0), pad.left - 7, y + 3.5);
+      }
 
-      const swrVal = maxSwr - ((maxSwr - minSwr) * i) / ySteps;
-      ctx.fillStyle = '#64748B';
-      ctx.textAlign = 'left';
-      ctx.fillText(swrVal.toFixed(1), pad.left + plotW + 7, y + 3.5);
+      if (showRightSwr) {
+        const swrVal = maxSwr - ((maxSwr - minSwr) * i) / ySteps;
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(swrVal.toFixed(1), pad.left + plotW + 7, y + 3.5);
+      }
+    }
+
+    // 0 dB reference line when S21 is displayed
+    if (traces.s21Gain && minDb < 0 && maxDb > 0) {
+      const y0 = yOfDb(0);
+      ctx.save();
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y0);
+      ctx.lineTo(pad.left + plotW, y0);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Vertical frequency ticks
@@ -139,23 +192,31 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
     ctx.strokeRect(pad.left, pad.top, plotW, plotH);
 
     // Axis titles
-    ctx.save();
-    ctx.fillStyle = '#0891B2';
-    ctx.font = 'bold 10px "Space Grotesk", sans-serif';
-    ctx.translate(14, pad.top + plotH / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText('LogMag (dB)', 0, 0);
-    ctx.restore();
+    if (hasAnyDb) {
+      ctx.save();
+      ctx.fillStyle = traces.logMag ? '#0891B2' : '#16A34A';
+      ctx.font = 'bold 10px "Space Grotesk", sans-serif';
+      ctx.translate(14, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        traces.logMag && traces.s21Gain ? 'S11 / S21 (dB)' : traces.s21Gain ? 'S21 Gain (dB)' : 'LogMag (dB)',
+        0,
+        0,
+      );
+      ctx.restore();
+    }
 
-    ctx.save();
-    ctx.fillStyle = '#EA580C';
-    ctx.font = 'bold 10px "Space Grotesk", sans-serif';
-    ctx.translate(size.width - 12, pad.top + plotH / 2);
-    ctx.rotate(Math.PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText('VSWR (1:1)', 0, 0);
-    ctx.restore();
+    if (showRightSwr) {
+      ctx.save();
+      ctx.fillStyle = '#EA580C';
+      ctx.font = 'bold 10px "Space Grotesk", sans-serif';
+      ctx.translate(size.width - 12, pad.top + plotH / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText('VSWR (1:1)', 0, 0);
+      ctx.restore();
+    }
 
     ctx.fillStyle = '#000000';
     ctx.font = 'bold 10px "Space Grotesk", sans-serif';
@@ -163,7 +224,7 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
     ctx.fillText('Frequency', pad.left + plotW / 2, size.height - 6);
 
     // Memory trace overlay
-    if (showMemory && memoryPoints && memoryPoints.length > 1) {
+    if (showMemory && memoryPoints && memoryPoints.length > 1 && hasAnyDb) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(pad.left, pad.top, plotW, plotH);
@@ -174,7 +235,7 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
       ctx.beginPath();
       memoryPoints.forEach((p, i) => {
         const x = pad.left + (i / Math.max(1, memoryPoints.length - 1)) * plotW;
-        const y = yOfDb(p.logMagDb);
+        const y = yOfDb(traces.logMag ? p.logMagDb : p.s21LogMagDb);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
@@ -207,8 +268,8 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
 
     if (traces.s21Gain && points.length > 1) {
       ctx.strokeStyle = '#16A34A';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 3]);
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       points.forEach((p, i) => {
         const x = xOfIdx(i);
@@ -217,7 +278,6 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
-      ctx.setLineDash([]);
     }
 
     if (traces.logMag && points.length > 1) {
@@ -249,46 +309,87 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
     }
     ctx.restore();
 
-    // Markers
+    // Compact legend when multiple traces share the plot
+    const legendItems: Array<{ label: string; color: string }> = [];
+    if (traces.logMag) legendItems.push({ label: 'S11 RL', color: '#06B6D4' });
+    if (traces.s21Gain) legendItems.push({ label: 'S21 Gain', color: '#16A34A' });
+    if (traces.vswr) legendItems.push({ label: 'S11 SWR', color: '#F97316' });
+    if (legendItems.length > 1) {
+      let lx = pad.left + 8;
+      const ly = pad.top + 10;
+      ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+      legendItems.forEach((item) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        const tw = ctx.measureText(item.label).width;
+        ctx.fillRect(lx - 2, ly - 8, tw + 18, 12);
+        ctx.fillStyle = item.color;
+        ctx.fillRect(lx, ly - 4, 10, 4);
+        ctx.fillStyle = '#0F172A';
+        ctx.textAlign = 'left';
+        ctx.fillText(item.label, lx + 13, ly + 1);
+        lx += tw + 24;
+      });
+    }
+
+    // Markers (only enabled ones)
     if (points.length > 0) {
       markers
         .filter((m) => m.enabled && points[m.index])
         .forEach((m) => {
           const pt = points[m.index];
           const mx = xOfIdx(m.index);
+          const isActive = m.id === activeMarkerId;
+          let badgeAnchorY: number | null = null;
+
+          if (traces.s21Gain) {
+            const sy = yOfDb(pt.s21LogMagDb);
+            ctx.beginPath();
+            ctx.arc(mx, sy, isActive ? 5.5 : 4, 0, Math.PI * 2);
+            ctx.fillStyle = m.color;
+            ctx.fill();
+            ctx.lineWidth = isActive ? 2 : 1.5;
+            ctx.strokeStyle = '#000000';
+            ctx.stroke();
+            if (!traces.logMag) badgeAnchorY = sy;
+          }
+
           if (traces.logMag) {
             const my = yOfDb(pt.logMagDb);
             ctx.beginPath();
-            ctx.arc(mx, my, m.id === activeMarkerId ? 5.5 : 4, 0, Math.PI * 2);
+            ctx.arc(mx, my, isActive ? 5.5 : 4, 0, Math.PI * 2);
             ctx.fillStyle = m.color;
             ctx.fill();
-            ctx.lineWidth = 1.75;
+            ctx.lineWidth = isActive ? 2 : 1.5;
             ctx.strokeStyle = '#000000';
             ctx.stroke();
-            if (m.id === activeMarkerId) {
-              ctx.font = 'bold 10px "JetBrains Mono", monospace';
-              const tw = ctx.measureText(m.id).width;
-              const lx = Math.max(pad.left + 2, Math.min(pad.left + plotW - tw - 10, mx - tw / 2 - 4));
-              const ly = Math.max(pad.top + 4, my - 22);
-              ctx.fillStyle = m.color;
-              ctx.fillRect(lx, ly, tw + 8, 14);
-              ctx.strokeStyle = '#000000';
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(lx, ly, tw + 8, 14);
-              ctx.fillStyle = '#000000';
-              ctx.textAlign = 'left';
-              ctx.fillText(m.id, lx + 4, ly + 10.5);
-            }
+            badgeAnchorY = my;
           }
+
           if (traces.vswr) {
             const wy = yOfSwr(pt.vswr);
             ctx.beginPath();
-            ctx.arc(mx, wy, 3.8, 0, Math.PI * 2);
-            ctx.fillStyle = '#FF944D';
+            ctx.arc(mx, wy, isActive && badgeAnchorY === null ? 5.5 : 3.8, 0, Math.PI * 2);
+            ctx.fillStyle = isActive && badgeAnchorY === null ? m.color : '#FF944D';
             ctx.fill();
             ctx.lineWidth = 1.5;
             ctx.strokeStyle = '#000000';
             ctx.stroke();
+            if (badgeAnchorY === null) badgeAnchorY = wy;
+          }
+
+          if (badgeAnchorY !== null) {
+            ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+            const tw = ctx.measureText(m.id).width;
+            const lx = Math.max(pad.left + 2, Math.min(pad.left + plotW - tw - 10, mx - tw / 2 - 4));
+            const ly = badgeAnchorY < pad.top + 24 ? badgeAnchorY + 8 : badgeAnchorY - 21;
+            ctx.fillStyle = isActive ? m.color : '#FFFFFF';
+            ctx.fillRect(lx, ly, tw + 8, 13);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = isActive ? 2 : 1.4;
+            ctx.strokeRect(lx, ly, tw + 8, 13);
+            ctx.fillStyle = '#000000';
+            ctx.textAlign = 'left';
+            ctx.fillText(m.id, lx + 4, ly + 10);
           }
         });
     }
@@ -305,11 +406,32 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
       ctx.stroke();
       ctx.setLineDash([]);
     }
-  }, [size, points, memoryPoints, showMemory, traces, markers, activeMarkerId, hover]);
+  }, [
+    size,
+    points,
+    memoryPoints,
+    showMemory,
+    traces,
+    markers,
+    activeMarkerId,
+    dbMin,
+    dbMax,
+    dbAutoScale,
+    hover,
+    hasAnyDb,
+    showRightSwr,
+    pad.left,
+    pad.right,
+  ]);
 
   const hoverPoint = hover ? points[hover.idx] : null;
-  const tooltipW = 190;
-  const tooltipH = traces.s21Gain ? 66 : 52;
+  const tooltipW = 200;
+  const tooltipLines =
+    1 +
+    (traces.logMag || traces.vswr ? 1 : 0) +
+    (traces.s21Gain ? 1 : 0) +
+    (traces.s21Phase ? 1 : 0);
+  const tooltipH = 18 + tooltipLines * 15;
   const tooltipLeft = hover
     ? hover.x + 14 + tooltipW > size.width
       ? Math.max(4, hover.x - tooltipW - 14)
@@ -357,10 +479,24 @@ export const DualAxisLogMagSwrCanvas: React.FC<DualAxisLogMagSwrCanvasProps> = (
           className="pointer-events-none absolute z-10 rounded border-2 border-black bg-[#C0F7FE] px-2.5 py-1.5 font-mono text-[10.5px] leading-snug font-semibold text-black shadow-[2px_2px_0px_#000] tabular-nums"
         >
           <div className="font-bold">{formatFreq(hoverPoint.freq, 3)}</div>
-          <div>
-            RL: {hoverPoint.logMagDb.toFixed(2)} dB · SWR: {hoverPoint.vswr >= 99 ? '∞' : hoverPoint.vswr.toFixed(2)}
-          </div>
-          {traces.s21Gain && <div>S21: {hoverPoint.s21LogMagDb.toFixed(2)} dB</div>}
+          {(traces.logMag || traces.vswr) && (
+            <div>
+              {traces.logMag ? `RL: ${hoverPoint.logMagDb.toFixed(2)} dB` : ''}
+              {traces.logMag && traces.vswr ? ' · ' : ''}
+              {traces.vswr ? `SWR: ${hoverPoint.vswr >= 99 ? '∞' : hoverPoint.vswr.toFixed(2)}` : ''}
+            </div>
+          )}
+          {traces.s21Gain && (
+            <div>
+              S21: {hoverPoint.s21LogMagDb.toFixed(2)} dB (IL {(-hoverPoint.s21LogMagDb).toFixed(2)})
+            </div>
+          )}
+          {traces.s21Phase && (
+            <div>
+              ∠S21: {hoverPoint.s21PhaseDeg >= 0 ? '+' : ''}
+              {hoverPoint.s21PhaseDeg.toFixed(1)}°
+            </div>
+          )}
         </div>
       )}
     </div>

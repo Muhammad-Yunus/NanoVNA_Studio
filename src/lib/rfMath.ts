@@ -88,6 +88,7 @@ export function computeRfPoint(raw: SweepPointRaw, index: number, z0 = 50): Comp
 
   const vswr = magS11 >= 0.999 ? 999 : (1 + magS11) / (1 - magS11);
   const phaseDeg = (Math.atan2(gamma.im, gamma.re) * 180) / Math.PI;
+  const s21PhaseDeg = (Math.atan2(s21.im, s21.re) * 180) / Math.PI;
 
   const oneMinus: ComplexPoint = { re: 1 - gamma.re, im: -gamma.im };
   const denomMag = cAbs(oneMinus);
@@ -115,6 +116,9 @@ export function computeRfPoint(raw: SweepPointRaw, index: number, z0 = 50): Comp
     phaseDeg,
     unwrappedPhaseDeg: phaseDeg,
     groupDelayNs: 0,
+    s21PhaseDeg,
+    s21UnwrappedPhaseDeg: s21PhaseDeg,
+    s21GroupDelayNs: 0,
     zRe,
     zIm,
     zInfinite,
@@ -126,14 +130,21 @@ export function computeSweepAnalysis(points: SweepPointRaw[], z0 = 50): Computed
   if (points.length === 0) return [];
   const computed = points.map((p, idx) => computeRfPoint(p, idx, z0));
 
-  // Unwrap phase continuously for accurate finite-difference group delay
+  // Unwrap S11 & S21 phase continuously for accurate finite-difference group delay
   let offset = 0;
+  let s21Offset = 0;
   computed[0].unwrappedPhaseDeg = computed[0].phaseDeg;
+  computed[0].s21UnwrappedPhaseDeg = computed[0].s21PhaseDeg;
   for (let i = 1; i < computed.length; i++) {
     const diff = computed[i].phaseDeg - computed[i - 1].phaseDeg;
     if (diff > 180) offset -= 360;
     if (diff < -180) offset += 360;
     computed[i].unwrappedPhaseDeg = computed[i].phaseDeg + offset;
+
+    const s21Diff = computed[i].s21PhaseDeg - computed[i - 1].s21PhaseDeg;
+    if (s21Diff > 180) s21Offset -= 360;
+    if (s21Diff < -180) s21Offset += 360;
+    computed[i].s21UnwrappedPhaseDeg = computed[i].s21PhaseDeg + s21Offset;
   }
 
   // Group delay: τg = -dφ/dω = -(Δφ_deg / (360 · Δf)) in seconds -> * 1e9 for ns
@@ -143,10 +154,13 @@ export function computeSweepAnalysis(points: SweepPointRaw[], z0 = 50): Computed
     const df = b.freq - a.freq;
     if (df <= 0) {
       computed[i].groupDelayNs = 0;
+      computed[i].s21GroupDelayNs = 0;
       continue;
     }
     const dPhiDeg = b.unwrappedPhaseDeg - a.unwrappedPhaseDeg;
     computed[i].groupDelayNs = -(dPhiDeg / (360 * df)) * 1e9;
+    const dS21PhiDeg = b.s21UnwrappedPhaseDeg - a.s21UnwrappedPhaseDeg;
+    computed[i].s21GroupDelayNs = -(dS21PhiDeg / (360 * df)) * 1e9;
   }
 
   return computed;
@@ -170,6 +184,24 @@ export function findPeakReturnLossIndex(pts: ComputedRfPoint[]): number {
   return bestIdx;
 }
 
+export function findPeakS21Index(pts: ComputedRfPoint[]): number {
+  if (pts.length === 0) return 0;
+  let bestIdx = 0;
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].s21LogMagDb > pts[bestIdx].s21LogMagDb) bestIdx = i;
+  }
+  return bestIdx;
+}
+
+export function findMinS21Index(pts: ComputedRfPoint[]): number {
+  if (pts.length === 0) return 0;
+  let bestIdx = 0;
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].s21LogMagDb < pts[bestIdx].s21LogMagDb) bestIdx = i;
+  }
+  return bestIdx;
+}
+
 export interface BandwidthResult {
   centerFreq: number;
   lowFreq: number;
@@ -178,6 +210,7 @@ export interface BandwidthResult {
   qFactor: number;
   minDb: number;
   thresholdDb: number;
+  kind?: 's11' | 's21';
 }
 
 export function calculateBandwidth3dB(pts: ComputedRfPoint[], anchorIndex?: number): BandwidthResult | null {
@@ -211,6 +244,45 @@ export function calculateBandwidth3dB(pts: ComputedRfPoint[], anchorIndex?: numb
     qFactor: centerFreq / bwHz,
     minDb,
     thresholdDb,
+    kind: 's11',
+  };
+}
+
+/**
+ * Filter passband -3 dB bandwidth measured downward from S21 peak transmission gain.
+ */
+export function calculateS21Bandwidth3dB(pts: ComputedRfPoint[], anchorIndex?: number): BandwidthResult | null {
+  if (pts.length < 3) return null;
+  const centerIdx =
+    anchorIndex !== undefined && anchorIndex >= 0 && anchorIndex < pts.length
+      ? anchorIndex
+      : findPeakS21Index(pts);
+  const peakDb = pts[centerIdx].s21LogMagDb;
+  const thresholdDb = peakDb - 3;
+
+  let leftIdx = centerIdx;
+  while (leftIdx > 0 && pts[leftIdx].s21LogMagDb >= thresholdDb) {
+    leftIdx--;
+  }
+  let rightIdx = centerIdx;
+  while (rightIdx < pts.length - 1 && pts[rightIdx].s21LogMagDb >= thresholdDb) {
+    rightIdx++;
+  }
+
+  const lowFreq = pts[leftIdx].freq;
+  const highFreq = pts[rightIdx].freq;
+  const bwHz = Math.max(1, highFreq - lowFreq);
+  const centerFreq = pts[centerIdx].freq;
+
+  return {
+    centerFreq,
+    lowFreq,
+    highFreq,
+    bwHz,
+    qFactor: centerFreq / bwHz,
+    minDb: peakDb,
+    thresholdDb,
+    kind: 's21',
   };
 }
 

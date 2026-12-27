@@ -199,9 +199,9 @@ export const SoltWiringDiagram: React.FC<{
   const meta = SOLT_META[step];
 
   return (
-    <div className="flex flex-1 flex-col gap-2 rounded-md border-2 border-black bg-[#F8FAFC] p-2.5 shadow-[2px_2px_0px_#000]">
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 rounded-md border-2 border-black bg-[#F8FAFC] p-2 shadow-[2px_2px_0px_#000]">
       {/* Quick visual step selector so users can inspect every kit piece anytime */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap gap-1">
           {(['open', 'short', 'load', 'thru', 'isolation'] as SoltStepKey[]).map((key) => {
             const active = key === step;
@@ -229,10 +229,10 @@ export const SoltWiringDiagram: React.FC<{
       </div>
 
       {/* Physical 2D NanoVNA-H + Dynamic SMA Calibration Standard Overlay */}
-      <div className="flex min-h-[152px] flex-1 items-center justify-center overflow-hidden rounded border-2 border-black bg-white px-2 py-1">
+      <div className="flex min-h-[120px] flex-1 items-center justify-center overflow-hidden rounded border-2 border-black bg-white px-2 py-0.5">
         <svg
           viewBox="0 0 620 218"
-          className="h-full max-h-[212px] w-full"
+          className="h-full max-h-[210px] w-full"
           role="img"
           aria-label={`${meta.title} calibration setup diagram on NanoVNA-H`}
         >

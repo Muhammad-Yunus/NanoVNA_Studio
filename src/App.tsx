@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  AnalysisMode,
   AppPage,
   AppSettings,
   CalibrationProfile,
@@ -7,6 +8,7 @@ import type {
   DeviceInfo,
   DeviceLogEntry,
   FrequencyPreset,
+  MarkerId,
   MarkerState,
   SweepPointRaw,
   SweepRecord,
@@ -28,7 +30,7 @@ const INITIAL_MARKERS: MarkerState[] = [
   { id: 'M1', index: 0, color: '#C0F7FE', labelColor: '#000000', enabled: true },
   { id: 'M2', index: 0, color: '#FE90E8', labelColor: '#000000', enabled: true },
   { id: 'M3', index: 0, color: '#F7CB46', labelColor: '#000000', enabled: true },
-  { id: 'M4', index: 0, color: '#99E885', labelColor: '#000000', enabled: true },
+  { id: 'M4', index: 0, color: '#99E885', labelColor: '#000000', enabled: false },
 ];
 
 const DISCONNECTED_DEVICE: DeviceInfo = {
@@ -52,6 +54,7 @@ export default function App() {
   const [numPoints, setNumPoints] = useState(101);
   const [avgCount, setAvgCount] = useState(1);
   const [isRunning, setIsRunning] = useState(false);
+  const [isSingleSweeping, setIsSingleSweeping] = useState(false);
   const [z0, setZ0] = useState(50);
   const [sweepIntervalMs, setSweepIntervalMs] = useState(1000);
   const [showGroupDelay, setShowGroupDelay] = useState(true);
@@ -63,14 +66,19 @@ export default function App() {
     logMag: true,
     vswr: true,
     s21Gain: false,
+    s21Phase: false,
   });
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('s11');
+  const [dbMin, setDbMin] = useState(-40);
+  const [dbMax, setDbMax] = useState(5);
+  const [dbAutoScale, setDbAutoScale] = useState(false);
 
   const [rawSweep, setRawSweep] = useState<SweepPointRaw[]>([]);
   const [memoryRaw, setMemoryRaw] = useState<SweepPointRaw[] | null>(null);
   const [showMemory, setShowMemory] = useState(false);
 
   const [markers, setMarkers] = useState<MarkerState[]>(INITIAL_MARKERS);
-  const [activeMarkerId, setActiveMarkerId] = useState<MarkerState['id']>('M1');
+  const [activeMarkerId, setActiveMarkerId] = useState<MarkerId>('M1');
 
   const [sweeps, setSweeps] = useState<SweepRecord[]>([]);
   const [calibrations, setCalibrations] = useState<CalibrationProfile[]>([]);
@@ -167,7 +175,24 @@ export default function App() {
       setStopFreq(savedSettings.stopFreq);
       setNumPoints(savedSettings.numPoints);
       setAvgCount(savedSettings.avgCount);
-      setTraces(savedSettings.traces);
+      setTraces({
+        smith: savedSettings.traces.smith,
+        logMag: savedSettings.traces.logMag,
+        vswr: savedSettings.traces.vswr,
+        s21Gain: savedSettings.traces.s21Gain,
+        s21Phase: Boolean(savedSettings.traces.s21Phase),
+      });
+      setAnalysisMode(savedSettings.analysisMode ?? 's11');
+      if (typeof savedSettings.dbMin === 'number') setDbMin(savedSettings.dbMin);
+      if (typeof savedSettings.dbMax === 'number') setDbMax(savedSettings.dbMax);
+      if (typeof savedSettings.dbAutoScale === 'boolean') setDbAutoScale(savedSettings.dbAutoScale);
+      if (Array.isArray(savedSettings.enabledMarkers)) {
+        const enabledSet = new Set<MarkerId>(savedSettings.enabledMarkers);
+        setMarkers((prev) => prev.map((m) => ({ ...m, enabled: enabledSet.has(m.id) })));
+        setActiveMarkerId((prevActive) =>
+          enabledSet.has(prevActive) ? prevActive : (savedSettings.enabledMarkers[0] ?? 'M1'),
+        );
+      }
       setPresets(presetList);
       setLogs(logList);
     } catch (err) {
@@ -182,12 +207,13 @@ export default function App() {
 
   const distributeMarkers = useCallback((len: number) => {
     if (len < 2) return;
-    setMarkers([
-      { id: 'M1', index: Math.round((len - 1) * 0.5), color: '#C0F7FE', labelColor: '#000', enabled: true },
-      { id: 'M2', index: Math.round((len - 1) * 0.25), color: '#FE90E8', labelColor: '#000', enabled: true },
-      { id: 'M3', index: Math.round((len - 1) * 0.75), color: '#F7CB46', labelColor: '#000', enabled: true },
-      { id: 'M4', index: Math.round((len - 1) * 0.65), color: '#99E885', labelColor: '#000', enabled: true },
-    ]);
+    const defaultPositions: Record<MarkerId, number> = {
+      M1: Math.round((len - 1) * 0.5),
+      M2: Math.round((len - 1) * 0.25),
+      M3: Math.round((len - 1) * 0.75),
+      M4: Math.round((len - 1) * 0.65),
+    };
+    setMarkers((prev) => prev.map((m) => ({ ...m, index: defaultPositions[m.id] })));
   }, []);
 
   const activeCal = useMemo(
@@ -303,6 +329,20 @@ export default function App() {
           notify(msg, 'pink');
         });
     }
+  };
+
+  const handleChangeDbScale = (next: { dbMin?: number; dbMax?: number; dbAutoScale?: boolean }) => {
+    const nextMin = next.dbMin ?? dbMin;
+    const nextMax = next.dbMax ?? dbMax;
+    const nextAuto = next.dbAutoScale ?? dbAutoScale;
+    if (nextMax <= nextMin) {
+      notify('Max dB must be greater than Min dB.', 'yellow');
+      return;
+    }
+    setDbMin(nextMin);
+    setDbMax(nextMax);
+    setDbAutoScale(nextAuto);
+    persistSettings({ dbMin: nextMin, dbMax: nextMax, dbAutoScale: nextAuto });
   };
 
   const handleApplyPreset = (preset: FrequencyPreset) => {
@@ -708,11 +748,47 @@ export default function App() {
     notify('Reboot sent — reconnect USB after device restarts.', 'yellow');
   };
 
-  const handleSelectMarkerIndex = (id: MarkerState['id'], idx: number) => {
+  const handleSelectMarker = (id: MarkerId) => {
+    setActiveMarkerId(id);
+    setMarkers((prev) => {
+      const target = prev.find((m) => m.id === id);
+      if (target && !target.enabled) {
+        const next = prev.map((m) => (m.id === id ? { ...m, enabled: true } : m));
+        persistSettings({ enabledMarkers: next.filter((m) => m.enabled).map((m) => m.id) });
+        return next;
+      }
+      return prev;
+    });
+  };
+
+  const handleToggleMarker = (id: MarkerId) => {
+    setMarkers((prev) => {
+      const next = prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m));
+      const nextEnabled = next.filter((m) => m.enabled).map((m) => m.id);
+      persistSettings({ enabledMarkers: nextEnabled });
+      const toggled = next.find((m) => m.id === id);
+      if (toggled?.enabled) {
+        setActiveMarkerId(id);
+      } else if (activeMarkerId === id && nextEnabled.length > 0) {
+        setActiveMarkerId(nextEnabled[0]);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectMarkerIndex = (id: MarkerId, idx: number) => {
     if (rawSweep.length === 0) return;
-    setMarkers((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, index: Math.max(0, Math.min(rawSweep.length - 1, idx)) } : m)),
-    );
+    setMarkers((prev) => {
+      const clamped = Math.max(0, Math.min(rawSweep.length - 1, idx));
+      const target = prev.find((m) => m.id === id);
+      if (!target || !target.enabled) {
+        const firstEnabled = prev.find((m) => m.enabled);
+        if (!firstEnabled) return prev;
+        setActiveMarkerId(firstEnabled.id);
+        return prev.map((m) => (m.id === firstEnabled.id ? { ...m, index: clamped } : m));
+      }
+      return prev.map((m) => (m.id === id ? { ...m, index: clamped } : m));
+    });
   };
 
   return (
@@ -735,8 +811,13 @@ export default function App() {
             numPoints={numPoints}
             avgCount={avgCount}
             isRunning={isRunning}
+            isSingleSweeping={isSingleSweeping}
             connected={device.connected}
             z0={z0}
+            showGroupDelay={showGroupDelay}
+            dbMin={dbMin}
+            dbMax={dbMax}
+            dbAutoScale={dbAutoScale}
             points={computedPoints}
             memoryPoints={computedMemory}
             showMemory={showMemory}
@@ -745,10 +826,12 @@ export default function App() {
             markers={markers}
             activeMarkerId={activeMarkerId}
             onChangeSweepConfig={handleChangeSweepConfig}
+            onChangeDbScale={handleChangeDbScale}
             onRunToggle={(run) => setIsRunning(run)}
             onSingleSweep={() => {
               setIsRunning(false);
-              void performSweep();
+              setIsSingleSweeping(true);
+              void performSweep().finally(() => setIsSingleSweeping(false));
             }}
             onConnectUsb={() => void handleConnectToggle()}
             onApplyPreset={handleApplyPreset}
@@ -756,7 +839,8 @@ export default function App() {
               setTraces(next);
               persistSettings({ traces: next });
             }}
-            onSelectMarker={setActiveMarkerId}
+            onSelectMarker={handleSelectMarker}
+            onToggleMarker={handleToggleMarker}
             onSelectMarkerIndex={handleSelectMarkerIndex}
             onOpenSaveSnapshot={() => setShowSaveSnapshot(true)}
           />
@@ -778,12 +862,21 @@ export default function App() {
               setShowMemory(false);
               notify('Cleared MEM_0.', 'yellow');
             }}
+            analysisMode={analysisMode}
+            onChangeAnalysisMode={(mode) => {
+              setAnalysisMode(mode);
+              persistSettings({ analysisMode: mode });
+            }}
             markers={markers}
             activeMarkerId={activeMarkerId}
-            onSelectMarker={setActiveMarkerId}
+            onSelectMarker={handleSelectMarker}
+            onToggleMarker={handleToggleMarker}
             onSelectMarkerIndex={handleSelectMarkerIndex}
             onOpenHistory={() => setShowHistory(true)}
             showGroupDelay={showGroupDelay}
+            dbMin={dbMin}
+            dbMax={dbMax}
+            dbAutoScale={dbAutoScale}
             z0={z0}
             sweepMs={device.sweepMs}
             currentLabel={loadedSweepLabel}
@@ -866,6 +959,10 @@ export default function App() {
           setSoltEnabled(v);
           persistSettings({ soltEnabled: v });
         }}
+        dbMin={dbMin}
+        dbMax={dbMax}
+        dbAutoScale={dbAutoScale}
+        onChangeDbScale={handleChangeDbScale}
       />
 
       <SaveSnapshotModal

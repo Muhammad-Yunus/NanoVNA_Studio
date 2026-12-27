@@ -61,12 +61,12 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-[1440px] flex-col p-3 lg:overflow-hidden">
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-2">
+    <div className="mx-auto flex h-full max-w-[1440px] flex-col p-2.5 lg:overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-2">
         {/* Hardware & USB Connection Card */}
         <section className="neo-panel flex min-h-0 flex-col overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between border-b-2 border-black bg-[#C0F7FE] px-3.5 py-2">
-            <h2 className="text-xs font-bold tracking-tight text-black">HARDWARE &amp; USB CONNECTION</h2>
+          <div className="flex shrink-0 items-center justify-between border-b-2 border-black bg-[#C0F7FE] px-3 py-1.5">
+            <h2 className="text-[11px] font-bold tracking-tight text-black">HARDWARE &amp; USB CONNECTION</h2>
             <button
               type="button"
               onClick={() => setShowFwModal(true)}
@@ -77,8 +77,8 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
             </button>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-hidden p-3">
-            <div className="flex min-h-0 flex-1 items-center justify-center">
+          <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden p-2.5">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
               <NanoVnaSchematic connected={device.connected} />
             </div>
 
@@ -99,10 +99,10 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
                     ['ADC/MIXER', device.connected ? device.adcMixer : '—'],
                   ].map(([k, v]) => (
                     <tr key={k} className="border-b border-slate-200 last:border-b-0">
-                      <th className="w-28 bg-[#F8FAFC] px-3 py-1.5 text-left text-[10.5px] font-bold tracking-wide text-black">
+                      <th className="w-28 bg-[#F8FAFC] px-2.5 py-1 text-left text-[10px] font-bold tracking-wide text-black">
                         {k}
                       </th>
-                      <td className="px-3 py-1.5 text-right font-mono text-[10.5px] font-medium text-black tabular-nums">
+                      <td className="px-2.5 py-1 text-right font-mono text-[10px] font-medium text-black tabular-nums">
                         {v}
                       </td>
                     </tr>
@@ -112,7 +112,7 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
             </div>
 
             {device.lastError && (
-              <div className="shrink-0 truncate rounded-md border-2 border-black bg-[#FE90E8] px-3 py-1.5 font-mono text-[10.5px] font-bold">
+              <div className="shrink-0 truncate rounded-md border-2 border-black bg-[#FE90E8] px-2.5 py-1 font-mono text-[10px] font-bold">
                 {device.lastError}
               </div>
             )}
@@ -121,11 +121,11 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
 
         {/* Presets & Serial Log Card */}
         <section className="neo-panel flex min-h-0 flex-col overflow-hidden">
-          <div className="shrink-0 border-b-2 border-black bg-[#FE90E8] px-3.5 py-2 text-xs font-bold tracking-tight text-black">
+          <div className="shrink-0 border-b-2 border-black bg-[#FE90E8] px-3 py-1.5 text-[11px] font-bold tracking-tight text-black">
             PRESETS &amp; SERIAL LOG
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
             <div className="shrink-0">
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-wide">RANGE PRESETS</span>
@@ -232,43 +232,43 @@ export const DeviceManagerView: React.FC<DeviceManagerViewProps> = ({
                   ))
                 )}
               </div>
-              <form onSubmit={handleSend} className="mt-2 flex shrink-0 gap-2">
+              <form onSubmit={handleSend} className="mt-1.5 flex shrink-0 gap-1.5">
                 <input
                   type="text"
                   value={cmdInput}
                   onChange={(e) => setCmdInput(e.target.value)}
                   placeholder="Command (info, vbat, frequencies, reset...)"
                   disabled={!device.connected}
-                  className="neo-input flex-1 px-2.5 py-1.5 text-xs disabled:bg-slate-100"
+                  className="neo-input flex-1 px-2 py-1 text-[11px] disabled:bg-slate-100"
                 />
                 <button
                   type="submit"
                   disabled={!device.connected}
-                  className="neo-btn flex items-center gap-1 bg-[#F7CB46] px-3 py-1.5 text-xs"
+                  className="neo-btn flex items-center gap-1 bg-[#F7CB46] px-2.5 py-1 text-[11px]"
                 >
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="h-3 w-3" />
                   <span>Send</span>
                 </button>
               </form>
             </div>
 
-            <div className="grid shrink-0 grid-cols-2 gap-2">
+            <div className="grid shrink-0 grid-cols-2 gap-1.5">
               <button
                 type="button"
                 disabled={!device.connected}
                 onClick={() => void onTestConnection()}
-                className="neo-btn flex items-center justify-center gap-1.5 bg-[#99E885] px-2 py-1.5 text-xs whitespace-nowrap"
+                className="neo-btn flex items-center justify-center gap-1.5 bg-[#99E885] px-2 py-1 text-[11px] whitespace-nowrap"
               >
-                <Usb className="h-3.5 w-3.5" />
+                <Usb className="h-3 w-3" />
                 <span>TEST</span>
               </button>
               <button
                 type="button"
                 disabled={!device.connected}
                 onClick={() => void onRebootDevice()}
-                className="neo-btn flex items-center justify-center gap-1.5 bg-[#FE90E8] px-2 py-1.5 text-xs whitespace-nowrap"
+                className="neo-btn flex items-center justify-center gap-1.5 bg-[#FE90E8] px-2 py-1 text-[11px] whitespace-nowrap"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3 w-3" />
                 <span>REBOOT</span>
               </button>
             </div>

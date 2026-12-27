@@ -25,6 +25,9 @@ export interface ComputedRfPoint {
   phaseDeg: number; // -180..180
   unwrappedPhaseDeg: number;
   groupDelayNs: number;
+  s21PhaseDeg: number; // -180..180
+  s21UnwrappedPhaseDeg: number;
+  s21GroupDelayNs: number;
   zRe: number; // Resistance R (ohms)
   zIm: number; // Reactance X (ohms)
   zInfinite: boolean;
@@ -114,8 +117,10 @@ export interface DeviceInfo {
   lastError: string | null;
 }
 
+export type MarkerId = 'M1' | 'M2' | 'M3' | 'M4';
+
 export interface MarkerState {
-  id: 'M1' | 'M2' | 'M3' | 'M4';
+  id: MarkerId;
   index: number;
   color: string;
   labelColor: string;
@@ -127,7 +132,10 @@ export interface TraceVisibility {
   logMag: boolean;
   vswr: boolean;
   s21Gain: boolean;
+  s21Phase: boolean;
 }
+
+export type AnalysisMode = 's11' | 's21' | 'both';
 
 export interface AppSettings {
   z0: number;
@@ -139,6 +147,11 @@ export interface AppSettings {
   numPoints: number;
   avgCount: number;
   traces: TraceVisibility;
+  analysisMode: AnalysisMode;
+  enabledMarkers: MarkerId[];
+  dbMin: number;
+  dbMax: number;
+  dbAutoScale: boolean;
   updatedAt: string;
 }
 

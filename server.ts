@@ -88,11 +88,30 @@ const updateSettingsSchema = z.object({
       logMag: z.boolean(),
       vswr: z.boolean(),
       s21Gain: z.boolean(),
+      s21Phase: z.boolean(),
     })
     .optional(),
+  analysisMode: z.enum(['s11', 's21', 'both']).optional(),
+  enabledMarkers: z.array(z.enum(['M1', 'M2', 'M3', 'M4'])).max(4).optional(),
+  dbMin: z.number().finite().min(-120).max(40).optional(),
+  dbMax: z.number().finite().min(-100).max(60).optional(),
+  dbAutoScale: z.boolean().optional(),
 });
 
+function parseEnabledMarkers(raw: string | null | undefined): Array<'M1' | 'M2' | 'M3' | 'M4'> {
+  if (!raw) return ['M1', 'M2', 'M3'];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return ['M1', 'M2', 'M3'];
+    const valid = new Set(['M1', 'M2', 'M3', 'M4']);
+    return Array.from(new Set(parsed.filter((id): id is 'M1' | 'M2' | 'M3' | 'M4' => valid.has(id))));
+  } catch {
+    return ['M1', 'M2', 'M3'];
+  }
+}
+
 function serializeSettings(row: typeof appSettings.$inferSelect) {
+  const mode = row.analysisMode === 's21' || row.analysisMode === 'both' ? row.analysisMode : 's11';
   return {
     z0: row.z0,
     sweepIntervalMs: row.sweepIntervalMs,
@@ -107,7 +126,13 @@ function serializeSettings(row: typeof appSettings.$inferSelect) {
       logMag: row.traceLogMag === 1,
       vswr: row.traceVswr === 1,
       s21Gain: row.traceS21 === 1,
+      s21Phase: row.traceS21Phase === 1,
     },
+    analysisMode: mode,
+    enabledMarkers: parseEnabledMarkers(row.enabledMarkers),
+    dbMin: row.dbMin,
+    dbMax: row.dbMax,
+    dbAutoScale: row.dbAutoScale === 1,
     updatedAt: row.updatedAt,
   };
 }
@@ -503,6 +528,12 @@ app.put('/api/settings', (req, res) => {
       res.status(400).json({ error: 'stopFreq must be greater than startFreq' });
       return;
     }
+    const nextDbMin = parsed.data.dbMin ?? existing?.dbMin ?? -40;
+    const nextDbMax = parsed.data.dbMax ?? existing?.dbMax ?? 5;
+    if (nextDbMax <= nextDbMin) {
+      res.status(400).json({ error: 'dbMax must be greater than dbMin' });
+      return;
+    }
 
     const updated = db
       .insert(appSettings)
@@ -522,6 +553,16 @@ app.put('/api/settings', (req, res) => {
         traceLogMag: parsed.data.traces !== undefined ? (parsed.data.traces.logMag ? 1 : 0) : (existing?.traceLogMag ?? 1),
         traceVswr: parsed.data.traces !== undefined ? (parsed.data.traces.vswr ? 1 : 0) : (existing?.traceVswr ?? 1),
         traceS21: parsed.data.traces !== undefined ? (parsed.data.traces.s21Gain ? 1 : 0) : (existing?.traceS21 ?? 0),
+        traceS21Phase: parsed.data.traces !== undefined ? (parsed.data.traces.s21Phase ? 1 : 0) : (existing?.traceS21Phase ?? 0),
+        analysisMode: parsed.data.analysisMode ?? existing?.analysisMode ?? 's11',
+        enabledMarkers:
+          parsed.data.enabledMarkers !== undefined
+            ? JSON.stringify(Array.from(new Set(parsed.data.enabledMarkers)))
+            : (existing?.enabledMarkers ?? '["M1","M2","M3"]'),
+        dbMin: nextDbMin,
+        dbMax: nextDbMax,
+        dbAutoScale:
+          parsed.data.dbAutoScale !== undefined ? (parsed.data.dbAutoScale ? 1 : 0) : (existing?.dbAutoScale ?? 0),
         updatedAt: now,
       })
       .onConflictDoUpdate({
@@ -541,6 +582,16 @@ app.put('/api/settings', (req, res) => {
           traceLogMag: parsed.data.traces !== undefined ? (parsed.data.traces.logMag ? 1 : 0) : (existing?.traceLogMag ?? 1),
           traceVswr: parsed.data.traces !== undefined ? (parsed.data.traces.vswr ? 1 : 0) : (existing?.traceVswr ?? 1),
           traceS21: parsed.data.traces !== undefined ? (parsed.data.traces.s21Gain ? 1 : 0) : (existing?.traceS21 ?? 0),
+          traceS21Phase: parsed.data.traces !== undefined ? (parsed.data.traces.s21Phase ? 1 : 0) : (existing?.traceS21Phase ?? 0),
+          analysisMode: parsed.data.analysisMode ?? existing?.analysisMode ?? 's11',
+          enabledMarkers:
+            parsed.data.enabledMarkers !== undefined
+              ? JSON.stringify(Array.from(new Set(parsed.data.enabledMarkers)))
+              : (existing?.enabledMarkers ?? '["M1","M2","M3"]'),
+          dbMin: nextDbMin,
+          dbMax: nextDbMax,
+          dbAutoScale:
+            parsed.data.dbAutoScale !== undefined ? (parsed.data.dbAutoScale ? 1 : 0) : (existing?.dbAutoScale ?? 0),
           updatedAt: now,
         },
       })

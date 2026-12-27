@@ -43,19 +43,19 @@ export const TopNav: React.FC<TopNavProps> = ({
       : '—';
 
   return (
-    <header className="shrink-0 border-b-2 border-black bg-white px-4 py-2">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Brand badge only (no v1.4 card) */}
+    <header className="shrink-0 border-b-2 border-black bg-white px-3 py-1.5">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+        {/* Left: Brand badge only */}
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          className="neo-btn shrink-0 bg-[#F7CB46] px-3.5 py-1.5 text-base font-bold tracking-tight whitespace-nowrap text-black"
+          className="neo-btn shrink-0 bg-[#F7CB46] px-3 py-1 text-sm font-bold tracking-tight whitespace-nowrap text-black sm:text-[15px]"
         >
           NanoVNA Studio
         </button>
 
         {/* Center: Navigation tabs */}
-        <nav className="flex flex-wrap items-center gap-2" aria-label="Main navigation">
+        <nav className="flex flex-wrap items-center gap-1.5" aria-label="Main navigation">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activePage === id;
             return (
@@ -63,7 +63,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onNavigate(id)}
-                className={`neo-btn flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap sm:text-sm ${
+                className={`neo-btn flex items-center gap-1.5 px-2.5 py-1 text-xs whitespace-nowrap sm:text-[13px] ${
                   active ? 'bg-[#99E885] text-black' : 'bg-white text-black hover:bg-[#F1F5F9]'
                 }`}
               >
@@ -75,11 +75,11 @@ export const TopNav: React.FC<TopNavProps> = ({
         </nav>
 
         {/* Right: USB action, battery readout, settings, sync */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onConnectToggle}
-            className={`neo-btn flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs whitespace-nowrap ${
+            className={`neo-btn flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11.5px] whitespace-nowrap ${
               device.connected ? 'bg-[#C0F7FE] text-black' : 'bg-[#FFDC8B] text-black'
             }`}
           >
@@ -88,7 +88,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           </button>
 
           {device.connected && (
-            <div className="neo-badge flex items-center gap-1.5 bg-white px-2.5 py-1.5 font-mono text-xs font-bold whitespace-nowrap tabular-nums">
+            <div className="neo-badge flex items-center gap-1.5 bg-white px-2 py-1 font-mono text-[11.5px] font-bold whitespace-nowrap tabular-nums">
               <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
               <span>{batteryText}</span>
             </div>
@@ -97,7 +97,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="neo-btn flex items-center justify-center bg-white p-2 text-black hover:bg-[#F1F5F9]"
+            className="neo-btn flex items-center justify-center bg-white p-1.5 text-black hover:bg-[#F1F5F9]"
             title="Analyzer settings"
             aria-label="Analyzer settings"
           >
@@ -108,7 +108,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             type="button"
             onClick={onSync}
             disabled={isSyncing}
-            className="neo-btn flex items-center gap-1.5 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap text-black hover:bg-[#C0F7FE]"
+            className="neo-btn flex items-center gap-1.5 bg-white px-2.5 py-1 text-[11.5px] whitespace-nowrap text-black hover:bg-[#C0F7FE]"
             title="Refresh device telemetry and SQLite records"
           >
             <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />

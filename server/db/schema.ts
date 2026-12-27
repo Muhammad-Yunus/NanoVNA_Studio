@@ -74,5 +74,11 @@ export const appSettings = sqliteTable('app_settings', {
   traceLogMag: integer('trace_log_mag').notNull().default(1),
   traceVswr: integer('trace_vswr').notNull().default(1),
   traceS21: integer('trace_s21').notNull().default(0),
+  traceS21Phase: integer('trace_s21_phase').notNull().default(0),
+  analysisMode: text('analysis_mode').notNull().default('s11'),
+  enabledMarkers: text('enabled_markers').notNull().default('["M1","M2","M3"]'),
+  dbMin: real('db_min').notNull().default(-40),
+  dbMax: real('db_max').notNull().default(5),
+  dbAutoScale: integer('db_auto_scale').notNull().default(0),
   updatedAt: text('updated_at').notNull(),
 });

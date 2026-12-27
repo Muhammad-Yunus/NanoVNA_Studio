@@ -91,9 +91,17 @@ export function initDatabase() {
       trace_log_mag INTEGER NOT NULL DEFAULT 1,
       trace_vswr INTEGER NOT NULL DEFAULT 1,
       trace_s21 INTEGER NOT NULL DEFAULT 0,
+      trace_s21_phase INTEGER NOT NULL DEFAULT 0,
+      analysis_mode TEXT NOT NULL DEFAULT 's11',
+      enabled_markers TEXT NOT NULL DEFAULT '["M1","M2","M3"]',
+      db_min REAL NOT NULL DEFAULT -40,
+      db_max REAL NOT NULL DEFAULT 5,
+      db_auto_scale INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
   `);
+
+  ensureAppSettingsColumns();
 
   // One-time cleanup of any legacy synthetic demo rows created in earlier runs
   purgeLegacySeedData();
@@ -101,6 +109,29 @@ export function initDatabase() {
   seedPresets();
   ensureCalibrationSlots();
   ensureAppSettings();
+}
+
+function ensureAppSettingsColumns() {
+  const cols = sqlite.prepare('PRAGMA table_info(app_settings)').all() as Array<{ name: string }>;
+  const existing = new Set(cols.map((c) => c.name));
+  if (!existing.has('trace_s21_phase')) {
+    sqlite.exec('ALTER TABLE app_settings ADD COLUMN trace_s21_phase INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!existing.has('analysis_mode')) {
+    sqlite.exec("ALTER TABLE app_settings ADD COLUMN analysis_mode TEXT NOT NULL DEFAULT 's11'");
+  }
+  if (!existing.has('enabled_markers')) {
+    sqlite.exec("ALTER TABLE app_settings ADD COLUMN enabled_markers TEXT NOT NULL DEFAULT '[\"M1\",\"M2\",\"M3\"]'");
+  }
+  if (!existing.has('db_min')) {
+    sqlite.exec('ALTER TABLE app_settings ADD COLUMN db_min REAL NOT NULL DEFAULT -40');
+  }
+  if (!existing.has('db_max')) {
+    sqlite.exec('ALTER TABLE app_settings ADD COLUMN db_max REAL NOT NULL DEFAULT 5');
+  }
+  if (!existing.has('db_auto_scale')) {
+    sqlite.exec('ALTER TABLE app_settings ADD COLUMN db_auto_scale INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 function purgeLegacySeedData() {
@@ -172,6 +203,12 @@ export function ensureAppSettings() {
       traceLogMag: 1,
       traceVswr: 1,
       traceS21: 0,
+      traceS21Phase: 0,
+      analysisMode: 's11',
+      enabledMarkers: '["M1","M2","M3"]',
+      dbMin: -40,
+      dbMax: 5,
+      dbAutoScale: 0,
       updatedAt: new Date().toISOString(),
     })
     .run();

@@ -80,6 +80,14 @@
   cursor: not-allowed;
 }
 
+.neo-btn-active,
+.neo-btn-active:disabled {
+  opacity: 1;
+  cursor: default;
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px #000000;
+}
+
 .neo-input {
   background-color: #FFFFFF;
   border: 2px solid #000000;

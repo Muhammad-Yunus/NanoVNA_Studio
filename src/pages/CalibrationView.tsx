@@ -149,20 +149,18 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
   const isBusy = busyStep !== null || busyAction !== null || recallingSlot;
 
   return (
-    <div className="mx-auto flex h-full max-w-[1380px] items-center p-3 lg:overflow-hidden">
-      <div className="grid max-h-full w-full grid-cols-1 gap-3 lg:grid-cols-[1.12fr_1fr]">
+    <div className="mx-auto flex h-full max-w-[1380px] items-stretch p-2.5 lg:overflow-hidden">
+      <div className="grid min-h-0 w-full grid-cols-1 gap-2.5 lg:grid-cols-[1.12fr_1fr]">
         {/* Left: Range Config + Real Device Slot Status + SOLT Wizard + Reset/Clear */}
-        <section className="neo-panel flex flex-col overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between border-b-2 border-black bg-[#F7CB46] px-4 py-2">
-            <span className="text-xs font-bold tracking-tight text-black">SOLT CALIBRATION</span>
-            <span className="font-mono text-[10.5px] font-bold text-black">
-              SLOT {activeSlot}
-            </span>
+        <section className="neo-panel flex min-h-0 flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between border-b-2 border-black bg-[#F7CB46] px-3.5 py-1.5">
+            <span className="text-[11px] font-bold tracking-tight text-black">SOLT CALIBRATION</span>
+            <span className="font-mono text-[10px] font-bold text-black">SLOT {activeSlot}</span>
           </div>
 
-          <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
             {/* Calibration Frequency Span Controls */}
-            <div className="grid grid-cols-2 gap-2 rounded-md border-2 border-black bg-[#F8FAFC] p-2.5 sm:grid-cols-4">
+            <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-md border-2 border-black bg-[#F8FAFC] p-2 sm:grid-cols-4">
               <label className="space-y-0.5 text-[10px] font-bold">
                 <span>START</span>
                 <input
@@ -240,7 +238,7 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
             )}
 
             {/* SOLT Capture Steps */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {SOLT_STEPS.map((step) => {
                 const pts = countPoints(step.key);
                 const localDone = pts > 0;
@@ -252,7 +250,7 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                   <div
                     key={step.key}
                     onMouseEnter={() => setFocusedStep(step.key)}
-                    className="grid grid-cols-[1.15fr_22px_1fr] items-center gap-2"
+                    className="grid grid-cols-[1.15fr_20px_1fr] items-center gap-1.5"
                   >
                     <button
                       type="button"
@@ -267,18 +265,18 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                           setBusyStep(null);
                         }
                       }}
-                      className={`neo-btn flex items-center justify-center gap-2.5 bg-white px-3 py-1.5 text-xs font-bold tracking-wide hover:bg-[#FFDC8B] ${
+                      className={`neo-btn flex items-center justify-center gap-2 bg-white px-2.5 py-1 text-[11px] font-bold tracking-wide hover:bg-[#FFDC8B] ${
                         isFocused ? 'ring-2 ring-black ring-offset-1' : ''
                       }`}
                     >
                       <SoltMiniIcon step={step.key} />
                       <span>{busyStep === step.key ? 'CAPTURING...' : step.label}</span>
                     </button>
-                    <ArrowRight className="mx-auto h-4 w-4 text-black" />
+                    <ArrowRight className="mx-auto h-3.5 w-3.5 text-black" />
                     <button
                       type="button"
                       onClick={() => setFocusedStep(step.key)}
-                      className={`cursor-pointer rounded-md border-2 border-black px-3 py-1.5 text-left font-mono text-[10.5px] font-bold transition-transform hover:-translate-y-[1px] ${statusBg}`}
+                      className={`cursor-pointer rounded-md border-2 border-black px-2.5 py-1 text-left font-mono text-[10px] font-bold transition-transform hover:-translate-y-[1px] ${statusBg}`}
                       title={`Preview ${step.label} wiring setup`}
                     >
                       {localDone
@@ -297,7 +295,7 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
             </div>
 
             {/* Apply + Clear/Reset Controls */}
-            <div className="mt-auto space-y-2 pt-1">
+            <div className="mt-auto shrink-0 space-y-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={async () => {
@@ -309,13 +307,13 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                   }
                 }}
                 disabled={!connected || isBusy}
-                className="neo-btn flex w-full items-center justify-center gap-2 bg-[#F7CB46] px-4 py-2 text-xs font-bold tracking-wide"
+                className="neo-btn flex w-full items-center justify-center gap-2 bg-[#F7CB46] px-4 py-1.5 text-[11.5px] font-bold tracking-wide"
               >
-                <Check className="h-4 w-4" />
+                <Check className="h-3.5 w-3.5" />
                 <span>{busyAction === 'apply' ? 'SAVING...' : `APPLY & SAVE TO SLOT ${activeSlot}`}</span>
               </button>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={isBusy}
@@ -327,10 +325,10 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                       setBusyAction(null);
                     }
                   }}
-                  className="neo-btn flex items-center justify-center gap-1.5 bg-white px-3 py-1.5 text-[11px] font-bold whitespace-nowrap hover:bg-[#FFDC8B]"
+                  className="neo-btn flex items-center justify-center gap-1.5 bg-white px-3 py-1 text-[10.5px] font-bold whitespace-nowrap hover:bg-[#FFDC8B]"
                   title="Clear captured data shown for this slot in SQLite without changing NanoVNA Flash"
                 >
-                  <Eraser className="h-3.5 w-3.5" />
+                  <Eraser className="h-3 w-3" />
                   <span>{busyAction === 'clear' ? 'CLEARING...' : 'CLEAR VIEW'}</span>
                 </button>
                 <button
@@ -344,10 +342,10 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                       setBusyAction(null);
                     }
                   }}
-                  className="neo-btn flex items-center justify-center gap-1.5 bg-[#FE90E8] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"
+                  className="neo-btn flex items-center justify-center gap-1.5 bg-[#FE90E8] px-3 py-1 text-[10.5px] font-bold whitespace-nowrap"
                   title="Run cal reset on NanoVNA-H hardware and clear active slot"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3 w-3" />
                   <span>{busyAction === 'reset' ? 'RESETTING...' : 'RESET DEVICE'}</span>
                 </button>
               </div>
@@ -356,13 +354,13 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
         </section>
 
         {/* Right: Device Slot + Interactive SOLT Wiring Visual Guide + Cal Kit */}
-        <section className="neo-panel flex flex-col overflow-hidden">
-          <div className="shrink-0 border-b-2 border-black bg-[#C0F7FE] px-4 py-2 text-xs font-bold tracking-tight text-black">
+        <section className="neo-panel flex min-h-0 flex-col overflow-hidden">
+          <div className="shrink-0 border-b-2 border-black bg-[#C0F7FE] px-3.5 py-1.5 text-[11px] font-bold tracking-tight text-black">
             SLOTS &amp; CAL KIT
           </div>
 
-          <div className="flex flex-1 flex-col gap-2.5 p-3.5">
-            <div className="flex flex-wrap gap-1.5">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
+            <div className="flex shrink-0 flex-wrap gap-1.5">
               {[0, 1, 2, 3, 4].map((slot) => {
                 const isActive = slot === activeSlot;
                 return (
@@ -371,7 +369,7 @@ export const CalibrationView: React.FC<CalibrationViewProps> = ({
                     type="button"
                     disabled={recallingSlot}
                     onClick={() => onSelectSlot(slot)}
-                    className={`neo-btn px-2.5 py-1.5 font-mono text-xs whitespace-nowrap ${
+                    className={`neo-btn px-2 py-1 font-mono text-[11px] whitespace-nowrap ${
                       isActive ? 'bg-[#99E885]' : 'bg-white hover:bg-[#F1F5F9]'
                     }`}
                   >

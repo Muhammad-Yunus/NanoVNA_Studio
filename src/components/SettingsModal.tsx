@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -12,7 +12,18 @@ interface SettingsModalProps {
   onChangeShowGroupDelay: (v: boolean) => void;
   soltEnabled: boolean;
   onChangeSoltEnabled: (v: boolean) => void;
+  dbMin: number;
+  dbMax: number;
+  dbAutoScale: boolean;
+  onChangeDbScale: (next: { dbMin?: number; dbMax?: number; dbAutoScale?: boolean }) => void;
 }
+
+const DB_PRESETS = [
+  { label: '-40 / +5', min: -40, max: 5 },
+  { label: '-60 / +10', min: -60, max: 10 },
+  { label: '-80 / +10', min: -80, max: 10 },
+  { label: '-100 / +20', min: -100, max: 20 },
+];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
@@ -25,15 +36,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeShowGroupDelay,
   soltEnabled,
   onChangeSoltEnabled,
+  dbMin,
+  dbMax,
+  dbAutoScale,
+  onChangeDbScale,
 }) => {
+  const [minInput, setMinInput] = useState(String(dbMin));
+  const [maxInput, setMaxInput] = useState(String(dbMax));
+
+  useEffect(() => {
+    setMinInput(String(dbMin));
+    setMaxInput(String(dbMax));
+  }, [dbMin, dbMax, open]);
+
   if (!open) return null;
 
+  const commitMin = () => {
+    const val = Number(minInput);
+    if (Number.isFinite(val) && val >= -120 && val <= 40 && val < dbMax) {
+      onChangeDbScale({ dbMin: val, dbAutoScale: false });
+    } else {
+      setMinInput(String(dbMin));
+    }
+  };
+
+  const commitMax = () => {
+    const val = Number(maxInput);
+    if (Number.isFinite(val) && val >= -100 && val <= 60 && val > dbMin) {
+      onChangeDbScale({ dbMax: val, dbAutoScale: false });
+    } else {
+      setMaxInput(String(dbMax));
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Analyzer settings">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Analyzer settings"
+    >
       <div className="neo-panel w-full max-w-md overflow-hidden">
         <div className="flex items-center justify-between border-b-2 border-black bg-[#C0F7FE] px-4 py-3">
           <div className="text-sm font-bold tracking-tight text-black">ANALYZER SETTINGS</div>
-          <button type="button" onClick={onClose} className="neo-btn flex h-8 w-8 items-center justify-center bg-white" aria-label="Close settings">
+          <button
+            type="button"
+            onClick={onClose}
+            className="neo-btn flex h-8 w-8 items-center justify-center bg-white"
+            aria-label="Close settings"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -69,6 +120,72 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <option value={1000}>1000 ms</option>
                 <option value={2000}>2000 ms</option>
               </select>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 rounded-md border-2 border-black bg-[#F8FAFC] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold tracking-wide text-black">LOGMAG dB SCALE (DASHBOARD &amp; ANALYSIS)</span>
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
+                <input
+                  type="checkbox"
+                  checked={dbAutoScale}
+                  onChange={(e) => onChangeDbScale({ dbAutoScale: e.target.checked })}
+                  className="neo-checkbox neo-checkbox-yellow"
+                />
+                <span>Auto</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-[11px] font-bold">
+                <span className="mb-1 block text-slate-600">Min dB (Bottom)</span>
+                <input
+                  type="number"
+                  step={5}
+                  min={-120}
+                  max={40}
+                  disabled={dbAutoScale}
+                  value={minInput}
+                  onChange={(e) => setMinInput(e.target.value)}
+                  onBlur={commitMin}
+                  onKeyDown={(e) => e.key === 'Enter' && commitMin()}
+                  className="neo-input w-full px-2.5 py-1.5 text-xs font-bold disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </label>
+              <label className="block text-[11px] font-bold">
+                <span className="mb-1 block text-slate-600">Max dB (Top)</span>
+                <input
+                  type="number"
+                  step={5}
+                  min={-100}
+                  max={60}
+                  disabled={dbAutoScale}
+                  value={maxInput}
+                  onChange={(e) => setMaxInput(e.target.value)}
+                  onBlur={commitMax}
+                  onKeyDown={(e) => e.key === 'Enter' && commitMax()}
+                  className="neo-input w-full px-2.5 py-1.5 text-xs font-bold disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {DB_PRESETS.map((p) => {
+                const isActive = !dbAutoScale && dbMin === p.min && dbMax === p.max;
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => onChangeDbScale({ dbMin: p.min, dbMax: p.max, dbAutoScale: false })}
+                    className={`neo-btn px-1.5 py-1 font-mono text-[10px] ${
+                      isActive ? 'bg-[#F7CB46]' : 'bg-white hover:bg-[#FFDC8B]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
