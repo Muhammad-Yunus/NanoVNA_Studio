@@ -35,6 +35,9 @@ Connect directly over USB via the browser-native Web Serial API, visualize compl
 ### Device Manager — Hardware Connection, Presets & Serial Console
 ![NanoVNA Studio Device Manager](docs/device-manager.png)
 
+### Hardware Setup — Real NanoVNA-H 2.8" Measurement
+![NanoVNA-H 2.8 inch Hardware Measurement](docs/nanovna-hardware.jpg)
+
 ---
 
 ## Key Features
@@ -56,7 +59,8 @@ nanovna-studio/
 │   ├── dashboard.png
 │   ├── analysis.png
 │   ├── calibration.png
-│   └── device-manager.png
+│   ├── device-manager.png
+│   └── nanovna-hardware.jpg
 ├── public/                              # Public static assets committed to Git
 │   ├── favicon.svg                      # Neo-Brutalist app favicon
 │   └── images/
