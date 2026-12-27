@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AppPage,
+  AppSettings,
   CalibrationProfile,
   DeviceInfo,
   DeviceLogEntry,
@@ -129,21 +130,40 @@ export default function App() {
     };
   }, [appendLog, notify]);
 
+  const persistSettings = useCallback(
+    (patch: Partial<Omit<AppSettings, 'updatedAt'>>) => {
+      void api.updateSettings(patch).catch((err) => {
+        console.error('[NanoVNA Studio Settings API]', err);
+        notify('Failed saving settings to SQLite.', 'pink');
+      });
+    },
+    [notify],
+  );
+
   const loadBackendData = useCallback(async () => {
     try {
-      const [sweepList, calList, presetList, logList] = await Promise.all([
+      const [sweepList, calList, presetList, logList, savedSettings] = await Promise.all([
         api.getSweeps(),
         api.getCalibrations(),
         api.getPresets(),
         api.getLogs(),
+        api.getSettings(),
       ]);
       setSweeps(sweepList);
       setCalibrations(calList);
       const activeCal = calList.find((c) => c.isActive) ?? calList[0];
       if (activeCal) {
         setActiveSlot(activeCal.slot);
-        setZ0(activeCal.z0);
       }
+      setZ0(savedSettings.z0);
+      setSweepIntervalMs(savedSettings.sweepIntervalMs);
+      setShowGroupDelay(savedSettings.showGroupDelay);
+      setSoltEnabled(savedSettings.soltEnabled);
+      setStartFreq(savedSettings.startFreq);
+      setStopFreq(savedSettings.stopFreq);
+      setNumPoints(savedSettings.numPoints);
+      setAvgCount(savedSettings.avgCount);
+      setTraces(savedSettings.traces);
       setPresets(presetList);
       setLogs(logList);
     } catch (err) {
@@ -267,6 +287,7 @@ export default function App() {
     setNumPoints(nextPts);
     setAvgCount(nextAvg);
     avgBufferRef.current = null;
+    persistSettings({ startFreq: nextStart, stopFreq: nextStop, numPoints: nextPts, avgCount: nextAvg });
 
     if (sharedSerialClient.isConnected) {
       void sharedSerialClient
@@ -402,6 +423,7 @@ export default function App() {
       const updated = await api.saveCalibration(slot, { isActive: true });
       setCalibrations((prev) => prev.map((c) => (c.slot === slot ? updated : { ...c, isActive: false })));
       setZ0(updated.z0);
+      persistSettings({ z0: updated.z0 });
       if (sharedSerialClient.isConnected) {
         await sharedSerialClient.sendCommand(`recall ${slot}`, 2000).catch(() => undefined);
       }
@@ -473,6 +495,7 @@ export default function App() {
       setCalibrations((prev) => prev.map((c) => (c.slot === activeSlot ? updated : { ...c, isActive: false })));
       // Use the hardware's newly computed & saved onboard calibration directly (no double-cal)
       setSoltEnabled(false);
+      persistSettings({ soltEnabled: false });
       notify(`Calibration applied & saved to SLOT ${activeSlot}.`, 'lime');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed applying calibration', 'pink');
@@ -482,7 +505,10 @@ export default function App() {
   const handleUpdateSlotMeta = async (slot: number, meta: { z0: number; delayPs: number; standard: string }) => {
     const updated = await api.saveCalibration(slot, meta);
     setCalibrations((prev) => prev.map((c) => (c.slot === slot ? updated : c)));
-    if (slot === activeSlot) setZ0(meta.z0);
+    if (slot === activeSlot) {
+      setZ0(meta.z0);
+      persistSettings({ z0: meta.z0 });
+    }
     notify(`Updated SLOT ${slot}.`, 'cyan');
   };
 
@@ -607,7 +633,10 @@ export default function App() {
             }}
             onConnectUsb={() => void handleConnectToggle()}
             onApplyPreset={handleApplyPreset}
-            onChangeTraces={setTraces}
+            onChangeTraces={(next) => {
+              setTraces(next);
+              persistSettings({ traces: next });
+            }}
             onSelectMarker={setActiveMarkerId}
             onSelectMarkerIndex={handleSelectMarkerIndex}
             onOpenSaveSnapshot={() => setShowSaveSnapshot(true)}
@@ -691,13 +720,25 @@ export default function App() {
         open={showSettings}
         onClose={() => setShowSettings(false)}
         z0={z0}
-        onChangeZ0={setZ0}
+        onChangeZ0={(v) => {
+          setZ0(v);
+          persistSettings({ z0: v });
+        }}
         sweepIntervalMs={sweepIntervalMs}
-        onChangeSweepIntervalMs={setSweepIntervalMs}
+        onChangeSweepIntervalMs={(v) => {
+          setSweepIntervalMs(v);
+          persistSettings({ sweepIntervalMs: v });
+        }}
         showGroupDelay={showGroupDelay}
-        onChangeShowGroupDelay={setShowGroupDelay}
+        onChangeShowGroupDelay={(v) => {
+          setShowGroupDelay(v);
+          persistSettings({ showGroupDelay: v });
+        }}
         soltEnabled={soltEnabled}
-        onChangeSoltEnabled={setSoltEnabled}
+        onChangeSoltEnabled={(v) => {
+          setSoltEnabled(v);
+          persistSettings({ soltEnabled: v });
+        }}
       />
 
       <SaveSnapshotModal

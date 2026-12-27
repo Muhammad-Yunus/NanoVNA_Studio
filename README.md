@@ -152,6 +152,7 @@ flowchart LR
 | `GET` / `POST` | `/api/presets` | List or create frequency sweep presets |
 | `DELETE` | `/api/presets/:id` | Delete a custom frequency preset |
 | `GET` / `POST` / `DELETE` | `/api/logs` | Read recent runtime logs, append `TX`/`RX`/`SYS`/`ERR` entries, or clear logs |
+| `GET` / `PUT` | `/api/settings` | Read or persist analyzer settings, sweep range, and trace visibility in SQLite |
 
 ---
 

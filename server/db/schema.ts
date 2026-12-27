@@ -59,3 +59,20 @@ export const deviceLogs = sqliteTable('device_logs', {
   message: text('message').notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+export const appSettings = sqliteTable('app_settings', {
+  id: integer('id').primaryKey(),
+  z0: real('z0').notNull().default(50),
+  sweepIntervalMs: integer('sweep_interval_ms').notNull().default(1000),
+  showGroupDelay: integer('show_group_delay').notNull().default(1),
+  soltEnabled: integer('solt_enabled').notNull().default(0),
+  startFreq: real('start_freq').notNull().default(50_000),
+  stopFreq: real('stop_freq').notNull().default(900_000_000),
+  numPoints: integer('num_points').notNull().default(101),
+  avgCount: integer('avg_count').notNull().default(1),
+  traceSmith: integer('trace_smith').notNull().default(1),
+  traceLogMag: integer('trace_log_mag').notNull().default(1),
+  traceVswr: integer('trace_vswr').notNull().default(1),
+  traceS21: integer('trace_s21').notNull().default(0),
+  updatedAt: text('updated_at').notNull(),
+});

@@ -4,7 +4,7 @@ import fs from 'fs';
 import { z } from 'zod';
 import { asc, desc, eq } from 'drizzle-orm';
 import { db, initDatabase, sqlite } from './server/db/index.ts';
-import { calibrations, deviceLogs, presets, sweepPoints, sweeps } from './server/db/schema.ts';
+import { appSettings, calibrations, deviceLogs, presets, sweepPoints, sweeps } from './server/db/schema.ts';
 
 initDatabase();
 
@@ -72,6 +72,45 @@ const createLogSchema = z.object({
   direction: z.enum(['TX', 'RX', 'SYS', 'ERR']),
   message: z.string().trim().min(1).max(500),
 });
+
+const updateSettingsSchema = z.object({
+  z0: z.number().finite().min(1).max(1000).optional(),
+  sweepIntervalMs: z.number().int().min(200).max(10000).optional(),
+  showGroupDelay: z.boolean().optional(),
+  soltEnabled: z.boolean().optional(),
+  startFreq: z.number().finite().positive().max(6_000_000_000).optional(),
+  stopFreq: z.number().finite().positive().max(6_000_000_000).optional(),
+  numPoints: z.number().int().min(11).max(1001).optional(),
+  avgCount: z.number().int().min(1).max(32).optional(),
+  traces: z
+    .object({
+      smith: z.boolean(),
+      logMag: z.boolean(),
+      vswr: z.boolean(),
+      s21Gain: z.boolean(),
+    })
+    .optional(),
+});
+
+function serializeSettings(row: typeof appSettings.$inferSelect) {
+  return {
+    z0: row.z0,
+    sweepIntervalMs: row.sweepIntervalMs,
+    showGroupDelay: row.showGroupDelay === 1,
+    soltEnabled: row.soltEnabled === 1,
+    startFreq: row.startFreq,
+    stopFreq: row.stopFreq,
+    numPoints: row.numPoints,
+    avgCount: row.avgCount,
+    traces: {
+      smith: row.traceSmith === 1,
+      logMag: row.traceLogMag === 1,
+      vswr: row.traceVswr === 1,
+      s21Gain: row.traceS21 === 1,
+    },
+    updatedAt: row.updatedAt,
+  };
+}
 
 function parseIdParam(raw: string): number | null {
   const num = Number(raw);
@@ -431,6 +470,87 @@ app.delete('/api/logs', (_req, res) => {
     res.json({ cleared: true });
   } catch {
     res.status(500).json({ error: 'Failed to clear logs' });
+  }
+});
+
+// --- APP SETTINGS API ---
+app.get('/api/settings', (_req, res) => {
+  try {
+    const row = db.select().from(appSettings).where(eq(appSettings.id, 1)).get();
+    if (!row) {
+      res.status(404).json({ error: 'Settings not initialized' });
+      return;
+    }
+    res.json(serializeSettings(row));
+  } catch (err) {
+    console.error('[API GET /api/settings]', err);
+    res.status(500).json({ error: 'Failed to load settings' });
+  }
+});
+
+app.put('/api/settings', (req, res) => {
+  const parsed = updateSettingsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid settings payload', details: parsed.error.flatten() });
+    return;
+  }
+  try {
+    const existing = db.select().from(appSettings).where(eq(appSettings.id, 1)).get();
+    const now = new Date().toISOString();
+    const nextStart = parsed.data.startFreq ?? existing?.startFreq ?? 50_000;
+    const nextStop = parsed.data.stopFreq ?? existing?.stopFreq ?? 900_000_000;
+    if (nextStop <= nextStart) {
+      res.status(400).json({ error: 'stopFreq must be greater than startFreq' });
+      return;
+    }
+
+    const updated = db
+      .insert(appSettings)
+      .values({
+        id: 1,
+        z0: parsed.data.z0 ?? existing?.z0 ?? 50,
+        sweepIntervalMs: parsed.data.sweepIntervalMs ?? existing?.sweepIntervalMs ?? 1000,
+        showGroupDelay:
+          parsed.data.showGroupDelay !== undefined ? (parsed.data.showGroupDelay ? 1 : 0) : (existing?.showGroupDelay ?? 1),
+        soltEnabled:
+          parsed.data.soltEnabled !== undefined ? (parsed.data.soltEnabled ? 1 : 0) : (existing?.soltEnabled ?? 0),
+        startFreq: nextStart,
+        stopFreq: nextStop,
+        numPoints: parsed.data.numPoints ?? existing?.numPoints ?? 101,
+        avgCount: parsed.data.avgCount ?? existing?.avgCount ?? 1,
+        traceSmith: parsed.data.traces !== undefined ? (parsed.data.traces.smith ? 1 : 0) : (existing?.traceSmith ?? 1),
+        traceLogMag: parsed.data.traces !== undefined ? (parsed.data.traces.logMag ? 1 : 0) : (existing?.traceLogMag ?? 1),
+        traceVswr: parsed.data.traces !== undefined ? (parsed.data.traces.vswr ? 1 : 0) : (existing?.traceVswr ?? 1),
+        traceS21: parsed.data.traces !== undefined ? (parsed.data.traces.s21Gain ? 1 : 0) : (existing?.traceS21 ?? 0),
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: appSettings.id,
+        set: {
+          z0: parsed.data.z0 ?? existing?.z0 ?? 50,
+          sweepIntervalMs: parsed.data.sweepIntervalMs ?? existing?.sweepIntervalMs ?? 1000,
+          showGroupDelay:
+            parsed.data.showGroupDelay !== undefined ? (parsed.data.showGroupDelay ? 1 : 0) : (existing?.showGroupDelay ?? 1),
+          soltEnabled:
+            parsed.data.soltEnabled !== undefined ? (parsed.data.soltEnabled ? 1 : 0) : (existing?.soltEnabled ?? 0),
+          startFreq: nextStart,
+          stopFreq: nextStop,
+          numPoints: parsed.data.numPoints ?? existing?.numPoints ?? 101,
+          avgCount: parsed.data.avgCount ?? existing?.avgCount ?? 1,
+          traceSmith: parsed.data.traces !== undefined ? (parsed.data.traces.smith ? 1 : 0) : (existing?.traceSmith ?? 1),
+          traceLogMag: parsed.data.traces !== undefined ? (parsed.data.traces.logMag ? 1 : 0) : (existing?.traceLogMag ?? 1),
+          traceVswr: parsed.data.traces !== undefined ? (parsed.data.traces.vswr ? 1 : 0) : (existing?.traceVswr ?? 1),
+          traceS21: parsed.data.traces !== undefined ? (parsed.data.traces.s21Gain ? 1 : 0) : (existing?.traceS21 ?? 0),
+          updatedAt: now,
+        },
+      })
+      .returning()
+      .get();
+
+    res.json(serializeSettings(updated));
+  } catch (err) {
+    console.error('[API PUT /api/settings]', err);
+    res.status(500).json({ error: 'Failed to save settings' });
   }
 });
 

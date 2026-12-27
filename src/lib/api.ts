@@ -1,4 +1,5 @@
 import type {
+  AppSettings,
   CalibrationProfile,
   DeviceLogEntry,
   FrequencyPreset,
@@ -78,5 +79,12 @@ export const api = {
   clearLogs: () =>
     requestJson<{ cleared: boolean }>('/api/logs', {
       method: 'DELETE',
+    }),
+
+  getSettings: () => requestJson<AppSettings>('/api/settings'),
+  updateSettings: (payload: Partial<Omit<AppSettings, 'updatedAt'>>) =>
+    requestJson<AppSettings>('/api/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     }),
 };

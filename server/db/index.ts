@@ -76,6 +76,23 @@ export function initDatabase() {
       message TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      id INTEGER PRIMARY KEY,
+      z0 REAL NOT NULL DEFAULT 50,
+      sweep_interval_ms INTEGER NOT NULL DEFAULT 1000,
+      show_group_delay INTEGER NOT NULL DEFAULT 1,
+      solt_enabled INTEGER NOT NULL DEFAULT 0,
+      start_freq REAL NOT NULL DEFAULT 50000,
+      stop_freq REAL NOT NULL DEFAULT 900000000,
+      num_points INTEGER NOT NULL DEFAULT 101,
+      avg_count INTEGER NOT NULL DEFAULT 1,
+      trace_smith INTEGER NOT NULL DEFAULT 1,
+      trace_log_mag INTEGER NOT NULL DEFAULT 1,
+      trace_vswr INTEGER NOT NULL DEFAULT 1,
+      trace_s21 INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // One-time cleanup of any legacy synthetic demo rows created in earlier runs
@@ -83,6 +100,7 @@ export function initDatabase() {
 
   seedPresets();
   ensureCalibrationSlots();
+  ensureAppSettings();
 }
 
 function purgeLegacySeedData() {
@@ -134,6 +152,29 @@ function ensureCalibrationSlots() {
   ];
 
   db.insert(schema.calibrations).values(slots).run();
+}
+
+export function ensureAppSettings() {
+  const existing = db.select().from(schema.appSettings).where(eq(schema.appSettings.id, 1)).get();
+  if (existing) return;
+  db.insert(schema.appSettings)
+    .values({
+      id: 1,
+      z0: 50,
+      sweepIntervalMs: 1000,
+      showGroupDelay: 1,
+      soltEnabled: 0,
+      startFreq: 50_000,
+      stopFreq: 900_000_000,
+      numPoints: 101,
+      avgCount: 1,
+      traceSmith: 1,
+      traceLogMag: 1,
+      traceVswr: 1,
+      traceS21: 0,
+      updatedAt: new Date().toISOString(),
+    })
+    .run();
 }
 
 export function getActiveCalibration() {

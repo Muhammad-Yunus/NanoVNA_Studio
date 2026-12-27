@@ -110,4 +110,17 @@ export interface TraceVisibility {
   s21Gain: boolean;
 }
 
+export interface AppSettings {
+  z0: number;
+  sweepIntervalMs: number;
+  showGroupDelay: boolean;
+  soltEnabled: boolean;
+  startFreq: number;
+  stopFreq: number;
+  numPoints: number;
+  avgCount: number;
+  traces: TraceVisibility;
+  updatedAt: string;
+}
+
 export type AppPage = 'dashboard' | 'analysis' | 'calibration' | 'device';
