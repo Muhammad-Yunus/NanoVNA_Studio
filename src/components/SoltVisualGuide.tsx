@@ -61,7 +61,16 @@ export const SoltMiniIcon: React.FC<{ step: SoltStepKey }> = ({ step }) => {
           <line x1="2" y1="18" x2="21" y2="18" />
           <circle cx="24" cy="6" r="2.5" fill="#F7CB46" />
           <circle cx="24" cy="18" r="2.5" fill="#FFFFFF" />
-          <text x="33" y="16" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="12" fontWeight="700" stroke="none" fill="#000">
+          <text
+            x="33"
+            y="16"
+            textAnchor="middle"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="12"
+            fontWeight="700"
+            stroke="none"
+            fill="#000"
+          >
             ∞
           </text>
         </g>
@@ -79,7 +88,16 @@ export const SoltMiniIcon: React.FC<{ step: SoltStepKey }> = ({ step }) => {
           <line x1="2" y1="6" x2="23" y2="6" />
           <line x1="2" y1="18" x2="23" y2="18" />
           <rect x="19" y="6" width="8" height="12" fill="#99E885" stroke="#000" strokeWidth="1.8" />
-          <text x="34" y="15.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8" fontWeight="700" stroke="none" fill="#000">
+          <text
+            x="34"
+            y="15.5"
+            textAnchor="middle"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="8"
+            fontWeight="700"
+            stroke="none"
+            fill="#000"
+          >
             50
           </text>
         </g>
@@ -106,8 +124,72 @@ export const SoltMiniIcon: React.FC<{ step: SoltStepKey }> = ({ step }) => {
 };
 
 /**
- * Interactive Neo-Brutalist wiring diagram showing exactly what physical SMA calibration
- * standard connects to NanoVNA-H CH0 (S11/TX) and CH1 (S21/RX) for each SOLT step.
+ * Pixel-calibrated geometry matching `/assets/aistudio/nanovna_cal_transparent.png` (1000 x 475):
+ *   Placed at x=224, y=15, width=396, height=188.1 (scale = 0.396)
+ *   CH0 (top SMA) center tip:    (224, 68.1)  [y spans 56.2 .. 79.9]
+ *   CH1 (bottom SMA) center tip: (224, 157.6) [y spans 145.7 .. 169.4]
+ */
+const IMG_X = 224;
+const IMG_Y = 15;
+const IMG_W = 396;
+const IMG_H = 188.1;
+const CH0_Y = 68.1;
+const CH1_Y = 157.6;
+
+/** Reusable detailed brass hex SMA male plug matching the 2D NanoVNA illustration style. */
+const SmaMalePlug: React.FC<{ x: number; y: number; bodyFill: string; label?: string; textColor?: string }> = ({
+  x,
+  y,
+  bodyFill,
+  label,
+  textColor = '#000',
+}) => (
+  <g>
+    {/* Threaded brass ferrule mating onto the SMA port */}
+    <rect x={x - 10} y={y - 8} width="10" height="16" rx="1.5" fill="#E8B931" stroke="#000" strokeWidth="2" />
+    <line x1={x - 5} y1={y - 8} x2={x - 5} y2={y + 8} stroke="#000" strokeWidth="1.2" opacity="0.55" />
+    {/* Knurled hex nut collar */}
+    <rect x={x - 24} y={y - 12} width="14" height="24" rx="2.5" fill="#F7CB46" stroke="#000" strokeWidth="2.2" />
+    <rect x={x - 22} y={y - 9.5} width="10" height="4.5" rx="0.8" fill="#FFE68A" opacity="0.85" />
+    <line x1={x - 24} y1={y - 4.5} x2={x - 10} y2={y - 4.5} stroke="#000" strokeWidth="1.4" />
+    <line x1={x - 24} y1={y + 4.5} x2={x - 10} y2={y + 4.5} stroke="#000" strokeWidth="1.4" />
+    {/* Main barrel of standard cap */}
+    <rect x={x - 62} y={y - 11} width="38" height="22" rx="3" fill="#000" transform="translate(2,2)" />
+    <rect x={x - 62} y={y - 11} width="38" height="22" rx="3" fill={bodyFill} stroke="#000" strokeWidth="2.2" />
+    <rect x={x - 59} y={y - 8.5} width="32" height="4" rx="1" fill="#FFFFFF" opacity="0.45" />
+    {label && (
+      <text
+        x={x - 43}
+        y={y + 4}
+        textAnchor="middle"
+        fontFamily="JetBrains Mono, monospace"
+        fontWeight="700"
+        fontSize="10"
+        fill={textColor}
+      >
+        {label}
+      </text>
+    )}
+  </g>
+);
+
+/** Compact CH0 / CH1 Neo-Brutalist port pill sitting neatly beside each connector. */
+const PortTag: React.FC<{ x: number; y: number; name: string; sub: string; bg: string }> = ({ x, y, name, sub, bg }) => (
+  <g transform={`translate(${x}, ${y})`}>
+    <rect x="0" y="0" width="44" height="24" rx="4" fill="#000" transform="translate(2,2)" />
+    <rect x="0" y="0" width="44" height="24" rx="4" fill={bg} stroke="#000" strokeWidth="1.8" />
+    <text x="22" y="10.5" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="9" fill="#000">
+      {name}
+    </text>
+    <text x="22" y="19.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="7" fill="#1E293B">
+      {sub}
+    </text>
+  </g>
+);
+
+/**
+ * Interactive Neo-Brutalist wiring diagram built on the user's crisp 2D NanoVNA-H asset,
+ * visually connecting each physical SMA calibration piece directly to CH0 / CH1.
  */
 export const SoltWiringDiagram: React.FC<{
   step: SoltStepKey;
@@ -146,120 +228,155 @@ export const SoltWiringDiagram: React.FC<{
         </span>
       </div>
 
-      {/* Physical CH0 / CH1 wiring SVG */}
-      <div className="flex min-h-[120px] flex-1 items-center justify-center rounded border-2 border-black bg-white p-2">
-        <svg viewBox="0 0 360 128" className="h-full max-h-[138px] w-full" role="img" aria-label={`${meta.title} calibration setup diagram`}>
-          {/* NanoVNA-H left edge chassis */}
-          <rect x="200" y="14" width="142" height="100" rx="10" fill="#1E293B" stroke="#000" strokeWidth="2.5" transform="translate(3,3)" />
-          <rect x="200" y="14" width="142" height="100" rx="10" fill="#E2E8F0" stroke="#000" strokeWidth="2.5" />
-          <rect x="234" y="26" width="94" height="68" rx="5" fill="#334155" stroke="#000" strokeWidth="2" />
-          {/* Mini Smith hint inside device screen */}
-          <circle cx="281" cy="60" r="22" fill="none" stroke="#94A3B8" strokeWidth="1" />
-          <line x1="259" y1="60" x2="303" y2="60" stroke="#94A3B8" strokeWidth="0.9" />
-          <text x="281" y="106" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="9.5" fill="#000">
-            NanoVNA-H
-          </text>
+      {/* Physical 2D NanoVNA-H + Dynamic SMA Calibration Standard Overlay */}
+      <div className="flex min-h-[152px] flex-1 items-center justify-center overflow-hidden rounded border-2 border-black bg-white px-2 py-1">
+        <svg
+          viewBox="0 0 620 218"
+          className="h-full max-h-[212px] w-full"
+          role="img"
+          aria-label={`${meta.title} calibration setup diagram on NanoVNA-H`}
+        >
+          {/* Subtle dotted engineering mat behind the device */}
+          <defs>
+            <pattern id="cal-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1" fill="#CBD5E1" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="620" height="218" fill="url(#cal-dots)" opacity="0.65" />
 
-          {/* CH0 & CH1 brass SMA ports */}
-          <rect x="186" y="31" width="14" height="18" rx="1.5" fill="#F7CB46" stroke="#000" strokeWidth="2" />
-          <text x="220" y="39" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="9" fill="#000">CH0</text>
-          <text x="220" y="48" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="7" fill="#334155">S11</text>
+          {/* User's accurate 2D NanoVNA-H illustration (transparent PNG cutout) */}
+          <image
+            href="/assets/aistudio/nanovna_cal_transparent.png"
+            x={IMG_X}
+            y={IMG_Y}
+            width={IMG_W}
+            height={IMG_H}
+            preserveAspectRatio="xMidYMid meet"
+          />
 
-          <rect x="186" y="79" width="14" height="18" rx="1.5" fill="#F7CB46" stroke="#000" strokeWidth="2" />
-          <text x="220" y="87" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="9" fill="#000">CH1</text>
-          <text x="220" y="96" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="7" fill="#334155">S21</text>
+          {/* Subtle CH0 / CH1 labels neatly tucked between the ports */}
+          <PortTag x={206} y={96} name="CH0 ↑" sub="S11/TX" bg="#FFDC8B" />
+          <PortTag x={206} y={180} name="CH1 ↑" sub="S21/RX" bg="#E2E8F0" />
 
-          {/* Dynamic standard attached to CH0 / CH1 */}
+          {/* Dynamic standard attached directly to pixel-exact CH0 / CH1 coordinates */}
           {step === 'open' && (
             <g>
-              {/* Open coax cap with visible open air gap */}
-              <rect x="160" y="34" width="26" height="12" rx="1.5" fill="#F7CB46" stroke="#000" strokeWidth="2" />
-              <line x1="158" y1="40" x2="128" y2="40" stroke="#000" strokeWidth="2" strokeDasharray="4 4" />
-              {/* Schematic open terminals */}
-              <circle cx="122" cy="34" r="4" fill="#F7CB46" stroke="#000" strokeWidth="2" />
-              <circle cx="122" cy="46" r="4" fill="#FFFFFF" stroke="#000" strokeWidth="2" />
-              <line x1="122" y1="38" x2="122" y2="42" stroke="#EF4444" strokeWidth="1.5" strokeDasharray="1.5 1.5" />
-              <rect x="18" y="21" width="90" height="38" rx="6" fill="#F7CB46" stroke="#000" strokeWidth="2" />
-              <text x="63" y="37" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="10.5" fill="#000">
+              {/* Open protective cap slightly offset with clear air gap */}
+              <SmaMalePlug x={IMG_X - 4} y={CH0_Y} bodyFill="#F7CB46" label="OPEN" />
+              <line
+                x1={IMG_X - 68}
+                y1={CH0_Y}
+                x2={IMG_X - 88}
+                y2={CH0_Y}
+                stroke="#000"
+                strokeWidth="2.2"
+                strokeDasharray="4 4"
+              />
+              {/* Schematic open-circuit symbol */}
+              <circle cx={IMG_X - 96} cy={CH0_Y - 7} r="4.5" fill="#F7CB46" stroke="#000" strokeWidth="2.2" />
+              <circle cx={IMG_X - 96} cy={CH0_Y + 7} r="4.5" fill="#FFFFFF" stroke="#000" strokeWidth="2.2" />
+              <line
+                x1={IMG_X - 96}
+                y1={CH0_Y - 2}
+                x2={IMG_X - 96}
+                y2={CH0_Y + 2}
+                stroke="#EF4444"
+                strokeWidth="2"
+                strokeDasharray="1.5 1.5"
+              />
+              {/* Callout badge */}
+              <rect x="14" y="42" width="102" height="50" rx="7" fill="#000" transform="translate(3,3)" />
+              <rect x="14" y="42" width="102" height="50" rx="7" fill="#F7CB46" stroke="#000" strokeWidth="2.4" />
+              <text x="65" y="63" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="13" fill="#000">
                 OPEN CAP
               </text>
-              <text x="63" y="50" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="8.5" fill="#000">
+              <text x="65" y="80" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="10" fill="#000">
                 Air Gap (∞ Ω)
               </text>
-              <text x="122" y="91" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8.5" fill="#64748B">
-                CH1: Open (unused)
+              {/* CH1 open note */}
+              <rect x="108" y={CH1_Y - 12} width="104" height="24" rx="5" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.8" strokeDasharray="4 3" />
+              <text x="160" y={CH1_Y + 4} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="9.5" fill="#64748B">
+                CH1: Unused
               </text>
             </g>
           )}
 
           {step === 'short' && (
             <g>
-              {/* Brass shorting cap */}
-              <rect x="150" y="30" width="36" height="20" rx="2.5" fill="#C0F7FE" stroke="#000" strokeWidth="2.2" />
-              <path d="M 157 35 L 157 45" stroke="#000" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="157" y1="35" x2="180" y2="35" stroke="#000" strokeWidth="2" />
-              <line x1="157" y1="45" x2="180" y2="45" stroke="#000" strokeWidth="2" />
-              <line x1="148" y1="40" x2="112" y2="40" stroke="#000" strokeWidth="2" />
-              <rect x="18" y="21" width="94" height="38" rx="6" fill="#C0F7FE" stroke="#000" strokeWidth="2" />
-              <text x="65" y="37" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="10.5" fill="#000">
+              {/* Shorting cap bolted directly to CH0 with bold short bar */}
+              <SmaMalePlug x={IMG_X} y={CH0_Y} bodyFill="#C0F7FE" />
+              <line x1={IMG_X - 49} y1={CH0_Y - 6} x2={IMG_X - 31} y2={CH0_Y - 6} stroke="#000" strokeWidth="2.2" />
+              <line x1={IMG_X - 49} y1={CH0_Y + 6} x2={IMG_X - 31} y2={CH0_Y + 6} stroke="#000" strokeWidth="2.2" />
+              <line x1={IMG_X - 49} y1={CH0_Y - 6} x2={IMG_X - 49} y2={CH0_Y + 6} stroke="#000" strokeWidth="3.8" strokeLinecap="round" />
+              {/* Callout connector */}
+              <line x1="126" y1={CH0_Y} x2={IMG_X - 64} y2={CH0_Y} stroke="#000" strokeWidth="2.2" />
+              <rect x="14" y="42" width="110" height="50" rx="7" fill="#000" transform="translate(3,3)" />
+              <rect x="14" y="42" width="110" height="50" rx="7" fill="#C0F7FE" stroke="#000" strokeWidth="2.4" />
+              <text x="69" y="63" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="13" fill="#000">
                 SHORT CAP
               </text>
-              <text x="65" y="50" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="8.5" fill="#000">
-                Pin→GND (0 Ω)
+              <text x="69" y="80" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="10" fill="#000">
+                Pin → GND (0 Ω)
               </text>
-              <text x="122" y="91" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8.5" fill="#64748B">
-                CH1: Open (unused)
+              {/* CH1 open note */}
+              <rect x="108" y={CH1_Y - 12} width="104" height="24" rx="5" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.8" strokeDasharray="4 3" />
+              <text x="160" y={CH1_Y + 4} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="9.5" fill="#64748B">
+                CH1: Unused
               </text>
             </g>
           )}
 
           {step === 'load' && (
             <g>
-              {/* 50 ohm terminator load with resistor box */}
-              <rect x="148" y="30" width="38" height="20" rx="2.5" fill="#99E885" stroke="#000" strokeWidth="2.2" />
-              <rect x="155" y="34" width="22" height="12" fill="#FFFFFF" stroke="#000" strokeWidth="1.6" />
-              <text x="166" y="42.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="7.5" fill="#000">
-                {z0}
-              </text>
-              <line x1="146" y1="40" x2="112" y2="40" stroke="#000" strokeWidth="2" />
-              <rect x="18" y="21" width="94" height="38" rx="6" fill="#99E885" stroke="#000" strokeWidth="2" />
-              <text x="65" y="37" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="10.5" fill="#000">
+              {/* Matched 50Ω terminator screwed directly to CH0 */}
+              <SmaMalePlug x={IMG_X} y={CH0_Y} bodyFill="#99E885" label={`${z0}Ω`} />
+              <line x1="126" y1={CH0_Y} x2={IMG_X - 64} y2={CH0_Y} stroke="#000" strokeWidth="2.2" />
+              <rect x="14" y="42" width="110" height="50" rx="7" fill="#000" transform="translate(3,3)" />
+              <rect x="14" y="42" width="110" height="50" rx="7" fill="#99E885" stroke="#000" strokeWidth="2.4" />
+              <text x="69" y="63" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="13" fill="#000">
                 {z0} Ω LOAD
               </text>
-              <text x="65" y="50" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="8.5" fill="#000">
+              <text x="69" y="80" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="10" fill="#000">
                 Matched Term.
               </text>
-              <text x="122" y="91" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8.5" fill="#64748B">
-                CH1: Open (unused)
+              {/* CH1 open note */}
+              <rect x="108" y={CH1_Y - 12} width="104" height="24" rx="5" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.8" strokeDasharray="4 3" />
+              <text x="160" y={CH1_Y + 4} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="9.5" fill="#64748B">
+                CH1: Unused
               </text>
             </g>
           )}
 
           {step === 'thru' && (
             <g>
-              {/* Yellow coax jumper looping directly from CH0 to CH1 */}
+              {/* Coax jumper loop curving smoothly from CH0 to CH1 */}
               <path
-                d="M 186 40 H 140 Q 124 40 124 56 V 72 Q 124 88 140 88 H 186"
+                d={`M ${IMG_X - 20} ${CH0_Y} H 166 Q 140 ${CH0_Y} 140 ${CH0_Y + 26} V ${CH1_Y - 26} Q 140 ${CH1_Y} 166 ${CH1_Y} H ${IMG_X - 20}`}
                 fill="none"
                 stroke="#000"
-                strokeWidth="9.5"
+                strokeWidth="12"
                 strokeLinecap="round"
               />
               <path
-                d="M 186 40 H 140 Q 124 40 124 56 V 72 Q 124 88 140 88 H 186"
+                d={`M ${IMG_X - 20} ${CH0_Y} H 166 Q 140 ${CH0_Y} 140 ${CH0_Y + 26} V ${CH1_Y - 26} Q 140 ${CH1_Y} 166 ${CH1_Y} H ${IMG_X - 20}`}
                 fill="none"
                 stroke="#F7CB46"
-                strokeWidth="4.8"
+                strokeWidth="6.5"
                 strokeLinecap="round"
               />
-              {/* SMA plug sleeves */}
-              <rect x="168" y="33" width="18" height="14" rx="1.5" fill="#E8B931" stroke="#000" strokeWidth="2" />
-              <rect x="168" y="81" width="18" height="14" rx="1.5" fill="#E8B931" stroke="#000" strokeWidth="2" />
-              <rect x="18" y="45" width="90" height="38" rx="6" fill="#FFDC8B" stroke="#000" strokeWidth="2" />
-              <text x="63" y="61" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="10.5" fill="#000">
+              {/* Brass hex plugs mating onto CH0 and CH1 */}
+              <rect x={IMG_X - 24} y={CH0_Y - 11} width="24" height="22" rx="2.5" fill="#E8B931" stroke="#000" strokeWidth="2.2" />
+              <rect x={IMG_X - 22} y={CH0_Y - 8.5} width="20" height="4.5" rx="0.8" fill="#FFE68A" opacity="0.85" />
+              <rect x={IMG_X - 24} y={CH1_Y - 11} width="24" height="22" rx="2.5" fill="#E8B931" stroke="#000" strokeWidth="2.2" />
+              <rect x={IMG_X - 22} y={CH1_Y - 8.5} width="20" height="4.5" rx="0.8" fill="#FFE68A" opacity="0.85" />
+
+              {/* Callout badge */}
+              <rect x="14" y="88" width="108" height="50" rx="7" fill="#000" transform="translate(3,3)" />
+              <rect x="14" y="88" width="108" height="50" rx="7" fill="#FFDC8B" stroke="#000" strokeWidth="2.4" />
+              <text x="68" y="109" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="13" fill="#000">
                 THRU CABLE
               </text>
-              <text x="63" y="74" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="8.5" fill="#000">
+              <text x="68" y="126" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="10" fill="#000">
                 CH0 ⇄ CH1
               </text>
             </g>
@@ -267,23 +384,26 @@ export const SoltWiringDiagram: React.FC<{
 
           {step === 'isolation' && (
             <g>
-              {/* CH0 terminator or open */}
-              <rect x="150" y="31" width="36" height="18" rx="2" fill="#FE90E8" stroke="#000" strokeWidth="2" />
-              <text x="168" y="43" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="7.5" fill="#000">
-                {z0}Ω
-              </text>
-              {/* Separation dashed divider */}
-              <line x1="126" y1="64" x2="196" y2="64" stroke="#000" strokeWidth="2" strokeDasharray="4 3" />
-              {/* CH1 50 ohm load */}
-              <rect x="150" y="79" width="36" height="18" rx="2" fill="#99E885" stroke="#000" strokeWidth="2" />
-              <text x="168" y="91" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="7.5" fill="#000">
-                {z0}Ω
-              </text>
-              <rect x="18" y="45" width="94" height="38" rx="6" fill="#FE90E8" stroke="#000" strokeWidth="2" />
-              <text x="65" y="61" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="10" fill="#000">
+              {/* 50Ω terminators independently on CH0 and CH1 */}
+              <SmaMalePlug x={IMG_X} y={CH0_Y} bodyFill="#FE90E8" label={`${z0}Ω`} />
+              <SmaMalePlug x={IMG_X} y={CH1_Y} bodyFill="#99E885" label={`${z0}Ω`} />
+              {/* Isolation barrier */}
+              <line
+                x1="138"
+                y1="113"
+                x2="198"
+                y2="113"
+                stroke="#000"
+                strokeWidth="2.4"
+                strokeDasharray="6 4"
+              />
+              {/* Callout badge */}
+              <rect x="14" y="88" width="112" height="50" rx="7" fill="#000" transform="translate(3,3)" />
+              <rect x="14" y="88" width="112" height="50" rx="7" fill="#FE90E8" stroke="#000" strokeWidth="2.4" />
+              <text x="70" y="109" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontWeight="700" fontSize="12.5" fill="#000">
                 ISOLATION
               </text>
-              <text x="65" y="74" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="8" fill="#000">
+              <text x="70" y="126" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="9.5" fill="#000">
                 No Jumper Cable
               </text>
             </g>
