@@ -21,17 +21,17 @@ app.get('/api/health', (_req, res) => {
 // Validation schemas
 const sweepPointSchema = z.object({
   freq: z.number().finite().positive().max(6_000_000_000),
-  s11_re: z.number().finite().min(-5).max(5),
-  s11_im: z.number().finite().min(-5).max(5),
-  s21_re: z.number().finite().min(-5).max(5),
-  s21_im: z.number().finite().min(-5).max(5),
+  s11_re: z.number().finite().min(-20).max(20),
+  s11_im: z.number().finite().min(-20).max(20),
+  s21_re: z.number().finite().min(-20).max(20),
+  s21_im: z.number().finite().min(-20).max(20),
 });
 
 const createSweepSchema = z.object({
   name: z.string().trim().min(1).max(120),
   startFreq: z.number().finite().positive().max(6_000_000_000),
   stopFreq: z.number().finite().positive().max(6_000_000_000),
-  points: z.number().int().min(11).max(1001),
+  points: z.number().int().min(2).max(1001),
   notes: z.string().max(1000).optional().default(''),
   sweepPoints: z.array(sweepPointSchema).min(2).max(1001),
 });
@@ -43,8 +43,8 @@ const updateSweepSchema = z.object({
 
 const calPointSchema = z.object({
   freq: z.number().finite().positive().max(6_000_000_000),
-  re: z.number().finite().min(-5).max(5),
-  im: z.number().finite().min(-5).max(5),
+  re: z.number().finite().min(-20).max(20),
+  im: z.number().finite().min(-20).max(20),
 });
 
 const updateCalibrationSchema = z.object({
@@ -165,7 +165,8 @@ app.post('/api/sweeps', (req, res) => {
 
     const created = tx();
     res.status(201).json({ ...created, sweepPoints: pts });
-  } catch {
+  } catch (err) {
+    console.error('[API POST /api/sweeps]', err);
     res.status(500).json({ error: 'Failed to save sweep' });
   }
 });

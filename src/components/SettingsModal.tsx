@@ -80,7 +80,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onChange={(e) => onChangeSoltEnabled(e.target.checked)}
                 className="neo-checkbox neo-checkbox-lime"
               />
-              <span>Apply active SOLT calibration</span>
+              <span>Host-side SOLT override (bypass device cal)</span>
             </label>
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
               <input

@@ -39,7 +39,7 @@ Connect directly over USB via the browser-native Web Serial API, visualize compl
 
 ## Key Features
 
-- **Zero Fake Data — Direct Hardware USB Communication**: Connects straight to a physical **NanoVNA-H (2.8" TFT, VID `0x0483` / PID `0x5740`)** at `115200 bps, 8N1` using a mutex-serialized Web Serial command queue with retries, timeout guards, physical disconnect handling, and real-time `info`, `vbat`, `sweep`, `frequencies`, `data 0`, `data 1`, `cal`, `recall`, `save`, and `reset` shell commands.
+- **Zero Fake Data — Direct Hardware USB Communication (DiSlord / NanoVNA-D)**: Connects straight to a physical **NanoVNA-H (2.8" TFT, VID `0x0483` / PID `0x5740`)** at `115200 bps, 8N1` using a single-reader Web Serial loop with strict `\r` ChibiOS framing, command mutex, timeout guards, physical disconnect recovery, atomic `scan` (`outmask 7` calibrated / `15` raw) with automatic segmented scanning (`201`/`401` pts on STM32F072), `cal isoln`, `recall`, `save`, `vbat`, `info`, `pause`/`resume`, and legacy `frequencies`/`data` fallback.
 - **Mathematically Verified RF Engine**: Exact complex math from raw $(Re, Im)$ reflection data — **Return Loss (LogMag dB)**, **VSWR**, **Complex Impedance ($Z = R \pm jX\,\Omega$)** with proper infinite-impedance handling, **equivalent series L/C**, **Phase (deg)** with wrap-safe plotting, **Group Delay (ns)** via unwrapped finite differences, **3 dB Bandwidth / Q-factor**, and **1-Port + 2-Port SOLT error correction** with electrical delay compensation.
 - **Interactive High-DPI Canvas Charts**: Smith Chart, dual-axis LogMag/VSWR, standalone LogMag, VSWR (with `1.5` target line), and Phase & Group Delay with mouse-following tooltips, click/drag marker snapping, and `MEM_0` overlay comparison.
 - **Visual SOLT Calibration Wizard**: Neo-Brutalist circuit symbol icons and an interactive `CH0`/`CH1` physical wiring diagram for `OPEN`, `SHORT`, `LOAD`, `THRU`, and `ISOLATION`, plus 5 persistent calibration slots (`SLOT 0` – `SLOT 4`) and `.cal` import/export.
@@ -167,7 +167,7 @@ flowchart LR
 ## How to Build & Run
 
 ### Prerequisites
-- **Node.js** `20+` (or `22+` recommended)
+- **Node.js** `22.6+` (for `npm start` via native TS execution; on Node `20.x`, run `NODE_ENV=production npx tsx server.ts`)
 - **Chromium-based browser** (Google Chrome or Microsoft Edge) for **Web Serial API** USB access
 - **NanoVNA-H 2.8"** connected via USB data cable *(Linux users: ensure your user is in the `dialout` / `uucp` group for `/dev/ttyACM*` access)*
 

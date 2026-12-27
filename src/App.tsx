@@ -53,7 +53,9 @@ export default function App() {
   const [z0, setZ0] = useState(50);
   const [sweepIntervalMs, setSweepIntervalMs] = useState(1000);
   const [showGroupDelay, setShowGroupDelay] = useState(true);
-  const [soltEnabled, setSoltEnabled] = useState(true);
+  // Default false: use NanoVNA-H onboard calibration (scan outmask 7) to avoid double-calibration.
+  // Enable only when running host-side SOLT correction on raw data (scan outmask 15).
+  const [soltEnabled, setSoltEnabled] = useState(false);
   const [traces, setTraces] = useState<TraceVisibility>({
     smith: true,
     logMag: true,
@@ -169,13 +171,19 @@ export default function App() {
     [calibrations, activeSlot],
   );
 
+  const hasActiveHostSolt = Boolean(
+    soltEnabled && activeCal?.openData?.length && activeCal?.shortData?.length && activeCal?.loadData?.length,
+  );
+
   const performSweep = useCallback(async () => {
     if (!sharedSerialClient.isConnected || serialBusyRef.current) return;
     serialBusyRef.current = true;
     const t0 = performance.now();
 
     try {
-      const nextRaw = await sharedSerialClient.fetchSweepData(startFreq, stopFreq, numPoints);
+      const nextRaw = await sharedSerialClient.fetchSweepData(startFreq, stopFreq, numPoints, {
+        rawUncalibrated: hasActiveHostSolt,
+      });
       if (avgCount > 1 && avgBufferRef.current && avgBufferRef.current.length === nextRaw.length) {
         const alpha = 1 / avgCount;
         const blended = nextRaw.map((p, i) => {
@@ -211,7 +219,7 @@ export default function App() {
     } finally {
       serialBusyRef.current = false;
     }
-  }, [startFreq, stopFreq, numPoints, avgCount, distributeMarkers, notify]);
+  }, [startFreq, stopFreq, numPoints, avgCount, hasActiveHostSolt, distributeMarkers, notify]);
 
   // Continuous polling strictly when USB hardware is connected & running
   useEffect(() => {
@@ -225,7 +233,7 @@ export default function App() {
   const computedPoints = useMemo(() => {
     if (rawSweep.length === 0) return [];
     const corrected =
-      soltEnabled && activeCal
+      hasActiveHostSolt && activeCal
         ? applySoltCorrection(
             rawSweep,
             activeCal.openData,
@@ -237,7 +245,7 @@ export default function App() {
           )
         : rawSweep;
     return computeSweepAnalysis(corrected, z0);
-  }, [rawSweep, soltEnabled, activeCal, z0]);
+  }, [rawSweep, hasActiveHostSolt, activeCal, z0]);
 
   const computedMemory = useMemo(
     () => (memoryRaw ? computeSweepAnalysis(memoryRaw, z0) : null),
@@ -358,6 +366,7 @@ export default function App() {
     const detail = await api.getSweep(id);
     if (!detail.sweepPoints?.length) return;
     setIsRunning(false);
+    avgBufferRef.current = null;
     setStartFreq(detail.startFreq);
     setStopFreq(detail.stopFreq);
     setNumPoints(detail.sweepPoints.length);
@@ -411,9 +420,17 @@ export default function App() {
     const wasRunning = isRunning;
     setIsRunning(false);
     try {
+      // DiSlord/NanoVNA-D uses `cal isoln` (not `cal isolation`)
+      const fwStep = step === 'isolation' ? 'isoln' : step;
       await sharedSerialClient.configureSweep(startFreq, stopFreq, numPoints);
-      await sharedSerialClient.sendCommand(`cal ${step}`, 3000);
-      const pts = await sharedSerialClient.fetchSweepData(startFreq, stopFreq, numPoints);
+      await sharedSerialClient.setDevicePaused(false).catch(() => undefined);
+      // Record standard inside NanoVNA-H onboard RAM calibration state on the full-band sweep grid
+      await sharedSerialClient.sendCommand(`cal ${fwStep}`, 6000);
+      // Capture raw uncalibrated sweep via scan outmask 15 for clean host SOLT dataset
+      const pts = await sharedSerialClient.fetchSweepData(startFreq, stopFreq, numPoints, {
+        rawUncalibrated: true,
+      });
+
       const stdData = pts.map((p) => ({
         freq: p.freq,
         re: step === 'thru' || step === 'isolation' ? p.s21_re : p.s11_re,
@@ -449,12 +466,14 @@ export default function App() {
       return;
     }
     try {
-      await sharedSerialClient.sendCommand('cal done', 2500);
-      await sharedSerialClient.sendCommand(`save ${activeSlot}`, 2500);
+      await sharedSerialClient.sendCommand('cal done', 3000);
+      await sharedSerialClient.sendCommand(`save ${activeSlot}`, 3000);
+      await sharedSerialClient.setDevicePaused(false).catch(() => undefined);
       const updated = await api.saveCalibration(activeSlot, { isActive: true });
       setCalibrations((prev) => prev.map((c) => (c.slot === activeSlot ? updated : { ...c, isActive: false })));
-      setSoltEnabled(true);
-      notify(`Calibration saved to SLOT ${activeSlot}.`, 'lime');
+      // Use the hardware's newly computed & saved onboard calibration directly (no double-cal)
+      setSoltEnabled(false);
+      notify(`Calibration applied & saved to SLOT ${activeSlot}.`, 'lime');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed applying calibration', 'pink');
     }
@@ -535,11 +554,11 @@ export default function App() {
     if (!sharedSerialClient.isConnected) return;
     setIsRunning(false);
     try {
-      await sharedSerialClient.sendCommand('reset', 1500);
+      await sharedSerialClient.sendCommand('reset', 1200);
     } catch {
-      // reset drops USB immediately by design
+      // reset drops USB CDC immediately by design on STM32
     }
-    await sharedSerialClient.disconnect();
+    await sharedSerialClient.disconnect().catch(() => undefined);
     setDevice(DISCONNECTED_DEVICE);
     notify('Reboot sent — reconnect USB after device restarts.', 'yellow');
   };
