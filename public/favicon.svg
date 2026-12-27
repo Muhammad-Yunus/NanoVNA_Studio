@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="NanoVNA Studio">
+  <!-- Hard Neo-Brutalist offset shadow -->
+  <rect x="7" y="7" width="52" height="52" rx="12" fill="#000000" />
+  <!-- Primary yellow chassis badge -->
+  <rect x="3" y="3" width="52" height="52" rx="12" fill="#F7CB46" stroke="#000000" stroke-width="3.5" />
+  <!-- Dark NanoVNA TFT screen circle (Smith Chart) -->
+  <circle cx="29" cy="29" r="19" fill="#263038" stroke="#000000" stroke-width="3" />
+  <!-- Minimalist Smith Chart grid (resistance circles + real axis) -->
+  <g fill="none" stroke="#64748B" stroke-width="1.35">
+    <line x1="10" y1="29" x2="48" y2="29" />
+    <circle cx="38.5" cy="29" r="9.5" />
+    <path d="M 48 29 A 19 19 0 0 0 29 10" stroke-opacity="0.7" />
+    <path d="M 48 29 A 19 19 0 0 1 29 48" stroke-opacity="0.7" />
+  </g>
+  <!-- High-contrast S11 sweep arc (cyan + lime highlight) -->
+  <path
+    d="M 16 33 C 18 19, 34 17, 37 28 C 39 36, 30 41, 24 35"
+    fill="none"
+    stroke="#C0F7FE"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Active marker dot -->
+  <circle cx="24" cy="35" r="3.4" fill="#99E885" stroke="#000000" stroke-width="1.6" />
+</svg>
